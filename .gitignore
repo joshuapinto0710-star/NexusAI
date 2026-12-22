@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+
+# Virtual environment
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.*
+
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# Streamlit credentials
+.streamlit/secrets.toml
+
+# Generated artifacts
+artifacts/*
+!artifacts/.gitkeep
+
+# Data
+data/*
+!data/.gitkeep
