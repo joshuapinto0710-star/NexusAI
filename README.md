@@ -23,7 +23,7 @@ Unstructured AI research can introduce fabricated citations and unsupported clai
 - Source deduplication and credibility-oriented ranking
 - Claim verification with verified, contradicted, unsupported, insufficient-evidence, and `NOT ADJUDICATED` statuses
 - FastAPI endpoints and SQLite research result retrieval
-- Streamlit research dashboard with report downloads
+- Streamlit research dashboard with Markdown and PDF report downloads
 - Objective evaluation metrics and reproducible test cases
 - Environment-only secrets and safe error handling
 
@@ -50,9 +50,10 @@ The supervisor creates a research plan, the research agent uses a real search pr
 - Pydantic and pydantic-settings
 - FastAPI
 - Streamlit
+- ReportLab (PDF report export)
 - HTTPX
 - SQLite
-- Pytest and Ruff
+- Pytest, pypdf (test verification), and Ruff
 
 ## Project Structure
 
@@ -63,7 +64,7 @@ NexusAI/
 ├── dashboard/       Streamlit dashboard
 ├── evaluation/      Metrics, test cases, and evaluation runner
 ├── graph/           Typed state and LangGraph workflow
-├── src/             Configuration, logging, and centralized LLM
+├── src/             Configuration, logging, centralized LLM, and PDF export
 ├── tools/           Search and source retrieval
 ├── tests/           Unit and API tests
 ├── data/            SQLite database location

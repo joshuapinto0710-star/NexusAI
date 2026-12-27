@@ -4,6 +4,8 @@ from collections import Counter
 import httpx
 import streamlit as st
 
+from src.pdf_export import PDF_FILENAME, PDF_MIME_TYPE, build_report_pdf
+
 
 def _effective_result_status(payload: dict) -> str | None:
     status = payload.get("status")
@@ -179,6 +181,23 @@ if result:
                 mime="text/markdown",
                 icon=":material/download:",
             )
+            try:
+                pdf_data = build_report_pdf(result)
+            except Exception:  # noqa: BLE001 - keep the Markdown download working
+                pdf_data = None
+            if pdf_data is None:
+                st.caption(
+                    "PDF export is unavailable for this report. "
+                    "The Markdown download still works."
+                )
+            else:
+                st.download_button(
+                    "Download PDF",
+                    data=pdf_data,
+                    file_name=PDF_FILENAME,
+                    mime=PDF_MIME_TYPE,
+                    icon=":material/picture_as_pdf:",
+                )
         else:
             st.info("No report was produced.")
 

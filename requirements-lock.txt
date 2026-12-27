@@ -49,6 +49,7 @@ pydantic-settings==2.16.4
 pydantic_core==2.50.5
 pydeck==0.9.4
 Pygments==2.21.0
+pypdf==7.4.2
 pytest==9.2.0
 pytest-cov==7.1.0
 python-dateutil==4.0.0
@@ -56,6 +57,7 @@ python-dotenv==1.2.4
 python-multipart==0.0.37
 PyYAML==6.0.5
 referencing==0.37.0
+reportlab==5.2.0
 requests==2.34.2
 requests-toolbelt==1.0.0
 rpds-py==2026.9.1
