@@ -10,8 +10,9 @@ from pydantic import ValidationError
 
 from evaluation.raw_capture import RawWorkflowRun
 
-_LLM_STAGES = ("supervisor", "analysis", "verification", "report")
-_COMPLETED_STAGES = (*_LLM_STAGES, "research")
+_PROVIDER_LLM_STAGES = ("supervisor", "analysis", "verification")
+_ALLOWED_LLM_STAGES = (*_PROVIDER_LLM_STAGES, "report")
+_COMPLETED_STAGES = (*_ALLOWED_LLM_STAGES, "research")
 
 
 class PilotTelemetryReadinessError(ValueError):
@@ -47,12 +48,12 @@ def pilot_readiness_errors(raw_run: RawWorkflowRun) -> list[str]:
             errors.append(f"{prefix}workflow state or runtime metadata is unavailable.")
             continue
         if runtime.llm_configured is not True:
-            errors.append(f"{prefix}Groq is not confirmed as configured.")
+            errors.append(f"{prefix}an LLM provider is not confirmed as configured.")
         if (
             runtime.model_identifier is None
             or runtime.model_identifier_origin == "unavailable"
         ):
-            errors.append(f"{prefix}configured Groq model is unavailable.")
+            errors.append(f"{prefix}configured LLM model is unavailable.")
         search_provider = runtime.search_provider
         if search_provider is None or runtime.search_provider_origin == "unavailable":
             errors.append(f"{prefix}configured search provider is unavailable.")
@@ -104,9 +105,9 @@ def pilot_readiness_errors(raw_run: RawWorkflowRun) -> list[str]:
         ]
         if any(
             operation.operation == "structured_llm_invocation"
-            and operation.provider != "groq"
+            and operation.provider != "gemini"
             or operation.operation == "web_search"
-            and operation.provider == "groq"
+            and operation.provider not in {"duckduckgo", "tavily", "brave"}
             for operation in telemetry.operations
         ):
             errors.append(f"{prefix}provider operation identity is inconsistent.")
@@ -146,41 +147,52 @@ def pilot_readiness_errors(raw_run: RawWorkflowRun) -> list[str]:
                     f"operation {operation.operation_id}."
                 )
 
-        groq_operations = [
+        llm_operations = [
             operation
             for operation in telemetry.operations
-            if operation.provider == "groq"
-            and operation.operation == "structured_llm_invocation"
+            if operation.operation == "structured_llm_invocation"
         ]
-        expected_groq_stages = {
-            stage: trace_counts[stage] for stage in _LLM_STAGES if trace_counts[stage]
+        expected_llm_stages = {
+            stage: trace_counts[stage]
+            for stage in _PROVIDER_LLM_STAGES
+            if trace_counts[stage]
         }
-        groq_counts = Counter(operation.stage for operation in groq_operations)
-        if any(operation.stage not in _LLM_STAGES for operation in groq_operations):
-            errors.append(f"{prefix}Groq operation has an unexpected workflow stage.")
-        for stage in _LLM_STAGES:
-            expected_count = expected_groq_stages.get(stage, 0)
-            observed = groq_counts[stage]
-            if (case.outcome == "completed" and observed != expected_count) or (
-                case.outcome != "completed" and observed < expected_count
+        llm_counts = Counter(operation.stage for operation in llm_operations)
+        if any(
+            operation.stage not in _ALLOWED_LLM_STAGES for operation in llm_operations
+        ):
+            errors.append(f"{prefix}LLM operation has an unexpected workflow stage.")
+        for stage in _PROVIDER_LLM_STAGES:
+            expected_count = expected_llm_stages.get(stage, 0)
+            observed = llm_counts[stage]
+            if observed < expected_count:
+                errors.append(
+                    f"{prefix}stage {stage} expected at least {expected_count} LLM "
+                    f"operation(s), observed {observed}."
+                )
+            stage_operations = [
+                operation for operation in llm_operations if operation.stage == stage
+            ]
+            if expected_count and not any(
+                operation.provider == "gemini" and operation.final_outcome == "success"
+                for operation in stage_operations
             ):
                 errors.append(
-                    f"{prefix}stage {stage} expected {expected_count} Groq "
-                    f"operations, observed {observed}."
+                    f"{prefix}stage {stage} has no successful Gemini LLM operation."
                 )
-        for operation in groq_operations:
+        for operation in llm_operations:
             if (
                 operation.provider_outcome == "skipped"
                 or attempts_by_operation[operation.operation_id] == 0
             ):
                 errors.append(
-                    f"{prefix}configured Groq operation "
+                    f"{prefix}configured LLM operation "
                     f"{operation.operation_id} has no recorded request attempt."
                 )
-            if case.outcome == "completed" and operation.final_outcome == "failure":
+            if case.outcome == "completed" and operation.final_outcome != "success":
                 errors.append(
-                    f"{prefix}completed workflow has a failed Groq operation "
-                    f"{operation.operation_id} without a successful fallback."
+                    f"{prefix}completed workflow has a failed LLM operation "
+                    f"{operation.operation_id}."
                 )
 
         if not telemetry.operations or not telemetry.attempts:

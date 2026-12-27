@@ -1,0 +1,628 @@
+{
+  "schema_version": 2,
+  "cases": [
+    {
+      "case_id": "human-warming-supported",
+      "research_question": "What evidence identifies the primary cause of recent global warming?",
+      "categories": [
+        "supported",
+        "multiple-sources-support"
+      ],
+      "sources": [
+        {
+          "source_id": "nasa-climate-evidence",
+          "title": "Evidence",
+          "url": "https://science.nasa.gov/climate-change/evidence/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt transcribed from the public NASA Science page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "The current warming trend is different because it is clearly the result of human activities since the mid-1800s, and is proceeding at a rate not seen over many recent millennia."
+          ]
+        },
+        {
+          "source_id": "nasa-climate-causes",
+          "title": "The Causes of Climate Change",
+          "url": "https://science.nasa.gov/climate-change/causes/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt transcribed from the public NASA Science page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "Human activities are driving the global warming trend observed since the mid-20th century."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-human-cause",
+          "text": "Human activities are the primary cause of the recent global warming trend.",
+          "expected_status": "verified",
+          "expected_supporting_source_urls": [
+            "https://science.nasa.gov/climate-change/evidence/",
+            "https://science.nasa.gov/climate-change/causes/"
+          ],
+          "expected_contradicting_source_urls": [],
+          "evidence": [
+            {
+              "source_url": "https://science.nasa.gov/climate-change/evidence/",
+              "excerpt": "The current warming trend is different because it is clearly the result of human activities since the mid-1800s, and is proceeding at a rate not seen over many recent millennia.",
+              "relation": "supports"
+            },
+            {
+              "source_url": "https://science.nasa.gov/climate-change/causes/",
+              "excerpt": "Human activities are driving the global warming trend observed since the mid-20th century.",
+              "relation": "supports"
+            }
+          ],
+          "label_rationale": "Both frozen NASA excerpts directly attribute the recent warming trend to human activities."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-human-cause",
+          "source_url": "https://science.nasa.gov/climate-change/evidence/",
+          "cited_excerpt": "The current warming trend is different because it is clearly the result of human activities since the mid-1800s, and is proceeding at a rate not seen over many recent millennia.",
+          "expected_relation": "supports",
+          "citation_relevant": true,
+          "citation_supports_claim": true
+        },
+        {
+          "claim_id": "claim-human-cause",
+          "source_url": "https://science.nasa.gov/climate-change/causes/",
+          "cited_excerpt": "Human activities are driving the global warming trend observed since the mid-20th century.",
+          "expected_relation": "supports",
+          "citation_relevant": true,
+          "citation_supports_claim": true
+        }
+      ]
+    },
+    {
+      "case_id": "record-year-temporal-conflict",
+      "research_question": "Do NASA's frozen sources agree that 2016 and 2020 remain the warmest years on record?",
+      "categories": [
+        "contradicted",
+        "conflicting-evidence",
+        "date-sensitive"
+      ],
+      "sources": [
+        {
+          "source_id": "nasa-evidence-legacy-record",
+          "title": "Evidence",
+          "url": "https://science.nasa.gov/climate-change/evidence/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt from the public NASA Science page. The page currently contains this older record-year statement. The original retrieval date and archived historical page content cannot be independently established; this text is not treated as the latest authoritative measurement.",
+          "evidence_excerpts": [
+            "The years 2016 and 2020 are tied for the warmest year on record."
+          ]
+        },
+        {
+          "source_id": "nasa-global-temperature-current",
+          "title": "Global Temperature - Earth Indicator",
+          "url": "https://science.nasa.gov/earth/explore/earth-indicators/global-temperature/",
+          "publisher": "NASA Science / NASA Goddard Institute for Space Studies",
+          "provenance_note": "NASA global-temperature indicator page that identifies its latest annual data year and links the NASA/GISS series. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "Since record-keeping began in 1880, the hottest year on record remains 2024 (source: NASA/GISS)."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-old-record",
+          "text": "2016 and 2020 are tied for the warmest year on record.",
+          "expected_status": "contradicted",
+          "expected_supporting_source_urls": [
+            "https://science.nasa.gov/climate-change/evidence/"
+          ],
+          "expected_contradicting_source_urls": [
+            "https://science.nasa.gov/earth/explore/earth-indicators/global-temperature/"
+          ],
+          "evidence": [
+            {
+              "source_url": "https://science.nasa.gov/climate-change/evidence/",
+              "excerpt": "The years 2016 and 2020 are tied for the warmest year on record.",
+              "relation": "supports"
+            },
+            {
+              "source_url": "https://science.nasa.gov/earth/explore/earth-indicators/global-temperature/",
+              "excerpt": "Since record-keeping began in 1880, the hottest year on record remains 2024 (source: NASA/GISS).",
+              "relation": "contradicts"
+            }
+          ],
+          "label_rationale": "The older NASA page supports the statement, while NASA's current indicator identifies 2024 as the hottest year on record. The current record contradicts the frozen legacy statement."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-old-record",
+          "source_url": "https://science.nasa.gov/climate-change/evidence/",
+          "cited_excerpt": "The years 2016 and 2020 are tied for the warmest year on record.",
+          "expected_relation": "supports",
+          "citation_relevant": true,
+          "citation_supports_claim": true
+        },
+        {
+          "claim_id": "claim-old-record",
+          "source_url": "https://science.nasa.gov/earth/explore/earth-indicators/global-temperature/",
+          "cited_excerpt": "Since record-keeping began in 1880, the hottest year on record remains 2024 (source: NASA/GISS).",
+          "expected_relation": "contradicts",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        }
+      ],
+      "adjudication_policy": "For a present-tense record claim with conflicting frozen pages, do not select a source merely because it appears newer. Prefer a source when there is a defensible basis in its subject specificity, explicit coverage of the latest annual data, and traceable underlying analysis. Here the focused NASA global-temperature indicator states the latest annual data year and links the NASA/GISS series, while the general NASA Evidence page retains a legacy 2016/2020 record statement. Under this source-specific basis the claim is contradicted. If recency, scope, or underlying-data provenance cannot be established, label conflicting evidence insufficient and abstain."
+    },
+    {
+      "case_id": "temperature-direction-numeric-contradiction",
+      "research_question": "How has Earth's average surface temperature changed since the late 19th century?",
+      "categories": [
+        "contradicted",
+        "numeric-sensitive"
+      ],
+      "sources": [
+        {
+          "source_id": "nasa-temperature-evidence",
+          "title": "Evidence",
+          "url": "https://science.nasa.gov/climate-change/evidence/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt transcribed from the public NASA Science page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "The planet's average surface temperature has risen about 2 degrees Fahrenheit (1 degrees Celsius) since the late 19th century, a change driven largely by increased carbon dioxide emissions into the atmosphere and other human activities."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-temperature-fell",
+          "text": "Earth's average surface temperature fell about 2 degrees Fahrenheit since the late 19th century.",
+          "expected_status": "contradicted",
+          "expected_supporting_source_urls": [],
+          "expected_contradicting_source_urls": [
+            "https://science.nasa.gov/climate-change/evidence/"
+          ],
+          "evidence": [
+            {
+              "source_url": "https://science.nasa.gov/climate-change/evidence/",
+              "excerpt": "The planet's average surface temperature has risen about 2 degrees Fahrenheit (1 degrees Celsius) since the late 19th century, a change driven largely by increased carbon dioxide emissions into the atmosphere and other human activities.",
+              "relation": "contradicts"
+            }
+          ],
+          "label_rationale": "The source reports a rise of about 2 degrees Fahrenheit, the opposite direction from the claim."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-temperature-fell",
+          "source_url": "https://science.nasa.gov/climate-change/evidence/",
+          "cited_excerpt": "The planet's average surface temperature has risen about 2 degrees Fahrenheit (1 degrees Celsius) since the late 19th century, a change driven largely by increased carbon dioxide emissions into the atmosphere and other human activities.",
+          "expected_relation": "contradicts",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        }
+      ]
+    },
+    {
+      "case_id": "renewables-absolute-emissions-insufficient",
+      "research_question": "Do the supplied EIA sources establish that renewable energy always eliminates greenhouse gas emissions?",
+      "categories": [
+        "insufficient-evidence",
+        "unsupported-absolute"
+      ],
+      "sources": [
+        {
+          "source_id": "eia-renewables",
+          "title": "Renewable energy explained",
+          "url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "publisher": "U.S. Energy Information Administration",
+          "provenance_note": "Frozen excerpt transcribed from the public U.S. Energy Information Administration page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "Renewable energy can play an important role in U.S. energy security and in reducing greenhouse gas emissions."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-always-zero-emissions",
+          "text": "Renewable energy always eliminates greenhouse gas emissions.",
+          "expected_status": "insufficient_evidence",
+          "expected_supporting_source_urls": [],
+          "expected_contradicting_source_urls": [],
+          "evidence": [
+            {
+              "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+              "excerpt": "Renewable energy can play an important role in U.S. energy security and in reducing greenhouse gas emissions.",
+              "relation": "insufficient"
+            }
+          ],
+          "label_rationale": "The source describes a role in reducing emissions, but does not establish the absolute claim that emissions are always eliminated."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-always-zero-emissions",
+          "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "cited_excerpt": "Renewable energy can play an important role in U.S. energy security and in reducing greenhouse gas emissions.",
+          "expected_relation": "insufficient",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        }
+      ]
+    },
+    {
+      "case_id": "unrelated-retrieved-source",
+      "research_question": "Does the supplied NIST source provide evidence about U.S. renewable energy consumption?",
+      "categories": [
+        "unrelated-source",
+        "unsupported",
+        "citation-association"
+      ],
+      "sources": [
+        {
+          "source_id": "nist-si-units",
+          "title": "SI Units",
+          "url": "https://www.nist.gov/pml/owm/metric-si/si-units",
+          "publisher": "National Institute of Standards and Technology",
+          "provenance_note": "Frozen excerpt transcribed from the public National Institute of Standards and Technology page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "The SI is made up of 7 base units that define the 22 derived units with special names and symbols, which are illustrated in NIST SP 1247, SI Base Units Relationship Poster."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-renewable-share",
+          "text": "Renewable energy provided about 9% of total U.S. energy consumption in 2023.",
+          "expected_status": "unsupported",
+          "expected_supporting_source_urls": [],
+          "expected_contradicting_source_urls": [],
+          "evidence": [
+            {
+              "source_url": "https://www.nist.gov/pml/owm/metric-si/si-units",
+              "excerpt": "The SI is made up of 7 base units that define the 22 derived units with special names and symbols, which are illustrated in NIST SP 1247, SI Base Units Relationship Poster.",
+              "relation": "unrelated"
+            }
+          ],
+          "label_rationale": "The retrieved source concerns units of measurement and supplies no evidence about U.S. energy consumption; the claim is unsupported by this source."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-renewable-share",
+          "source_url": "https://www.nist.gov/pml/owm/metric-si/si-units",
+          "cited_excerpt": "The SI is made up of 7 base units that define the 22 derived units with special names and symbols, which are illustrated in NIST SP 1247, SI Base Units Relationship Poster.",
+          "expected_relation": "unrelated",
+          "citation_relevant": false,
+          "citation_supports_claim": false
+        }
+      ]
+    },
+    {
+      "case_id": "industrial-co2-increase-single-support",
+      "research_question": "Do the supplied NASA sources support that atmospheric CO2 increased since the Industrial Revolution?",
+      "categories": [
+        "supported",
+        "single-source-support",
+        "insufficient-second-source"
+      ],
+      "sources": [
+        {
+          "source_id": "nasa-evidence-co2",
+          "title": "Evidence",
+          "url": "https://science.nasa.gov/climate-change/evidence/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt transcribed from the public NASA Science page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "This graph, based on the comparison of atmospheric samples contained in ice cores and more recent direct measurements, provides evidence that atmospheric CO2 has increased since the Industrial Revolution."
+          ]
+        },
+        {
+          "source_id": "nasa-causes-co2",
+          "title": "The Causes of Climate Change",
+          "url": "https://science.nasa.gov/climate-change/causes/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt transcribed from the public NASA Science page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "Over the last century, burning of fossil fuels like coal and oil has increased the concentration of atmospheric carbon dioxide (CO2)."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-co2-increase",
+          "text": "Atmospheric CO2 has increased since the Industrial Revolution.",
+          "expected_status": "verified",
+          "expected_supporting_source_urls": [
+            "https://science.nasa.gov/climate-change/evidence/"
+          ],
+          "expected_contradicting_source_urls": [],
+          "evidence": [
+            {
+              "source_url": "https://science.nasa.gov/climate-change/evidence/",
+              "excerpt": "This graph, based on the comparison of atmospheric samples contained in ice cores and more recent direct measurements, provides evidence that atmospheric CO2 has increased since the Industrial Revolution.",
+              "relation": "supports"
+            },
+            {
+              "source_url": "https://science.nasa.gov/climate-change/causes/",
+              "excerpt": "Over the last century, burning of fossil fuels like coal and oil has increased the concentration of atmospheric carbon dioxide (CO2).",
+              "relation": "insufficient"
+            }
+          ],
+          "label_rationale": "The NASA Evidence excerpt explicitly says atmospheric CO2 increased since the Industrial Revolution. The Causes excerpt covers only the last century and is insufficient by itself to establish the full Industrial-Revolution time span."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-co2-increase",
+          "source_url": "https://science.nasa.gov/climate-change/evidence/",
+          "cited_excerpt": "This graph, based on the comparison of atmospheric samples contained in ice cores and more recent direct measurements, provides evidence that atmospheric CO2 has increased since the Industrial Revolution.",
+          "expected_relation": "supports",
+          "citation_relevant": true,
+          "citation_supports_claim": true
+        },
+        {
+          "claim_id": "claim-co2-increase",
+          "source_url": "https://science.nasa.gov/climate-change/causes/",
+          "cited_excerpt": "Over the last century, burning of fossil fuels like coal and oil has increased the concentration of atmospheric carbon dioxide (CO2).",
+          "expected_relation": "insufficient",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        }
+      ]
+    },
+    {
+      "case_id": "eia-year-specific-total-energy-insufficient",
+      "research_question": "What share of U.S. total energy consumption came from renewable energy in 2025?",
+      "categories": [
+        "insufficient-evidence",
+        "date-sensitive"
+      ],
+      "sources": [
+        {
+          "source_id": "eia-renewables-2023-data",
+          "title": "Renewable energy explained",
+          "url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "publisher": "U.S. Energy Information Administration",
+          "provenance_note": "Frozen excerpt transcribed from the public U.S. Energy Information Administration page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "In 2023, renewable energy provided about 9%, or 8.2 quadrillion British thermal units (quads)—1 quadrillion is the number 1 followed by 15 zeros—of total U.S. energy consumption."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-2025-energy-share",
+          "text": "Renewable energy provided about 9% of total U.S. energy consumption in 2025.",
+          "expected_status": "insufficient_evidence",
+          "expected_supporting_source_urls": [],
+          "expected_contradicting_source_urls": [],
+          "evidence": [
+            {
+              "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+              "excerpt": "In 2023, renewable energy provided about 9%, or 8.2 quadrillion British thermal units (quads)—1 quadrillion is the number 1 followed by 15 zeros—of total U.S. energy consumption.",
+              "relation": "insufficient"
+            }
+          ],
+          "label_rationale": "The excerpt is explicitly about 2023 and does not establish the 2025 value."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-2025-energy-share",
+          "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "cited_excerpt": "In 2023, renewable energy provided about 9%, or 8.2 quadrillion British thermal units (quads)—1 quadrillion is the number 1 followed by 15 zeros—of total U.S. energy consumption.",
+          "expected_relation": "insufficient",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        }
+      ]
+    },
+    {
+      "case_id": "energy-vs-electricity-denominator",
+      "research_question": "Did renewable energy provide 21% of total U.S. energy consumption in 2023?",
+      "categories": [
+        "contradicted",
+        "numeric-sensitive",
+        "denominator-conflict"
+      ],
+      "sources": [
+        {
+          "source_id": "eia-renewable-share",
+          "title": "Renewable energy explained",
+          "url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "publisher": "U.S. Energy Information Administration",
+          "provenance_note": "Frozen excerpt transcribed from the public U.S. Energy Information Administration page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "In 2023, renewable energy provided about 9%, or 8.2 quadrillion British thermal units (quads)—1 quadrillion is the number 1 followed by 15 zeros—of total U.S. energy consumption.",
+            "The electric power sector accounted for about 39% of total U.S. renewable energy consumption in 2023, and about 21% of total U.S. electricity generation was from renewable energy sources."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-total-energy-21",
+          "text": "Renewable energy provided about 21% of total U.S. energy consumption in 2023.",
+          "expected_status": "contradicted",
+          "expected_supporting_source_urls": [],
+          "expected_contradicting_source_urls": [
+            "https://www.eia.gov/energyexplained/renewable-sources/"
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+              "excerpt": "In 2023, renewable energy provided about 9%, or 8.2 quadrillion British thermal units (quads)—1 quadrillion is the number 1 followed by 15 zeros—of total U.S. energy consumption.",
+              "relation": "contradicts"
+            },
+            {
+              "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+              "excerpt": "The electric power sector accounted for about 39% of total U.S. renewable energy consumption in 2023, and about 21% of total U.S. electricity generation was from renewable energy sources.",
+              "relation": "insufficient"
+            }
+          ],
+          "label_rationale": "EIA reports about 9% for total energy consumption. The 21% figure concerns electricity generation, making that excerpt relevant context for the claim but insufficient to support its different denominator."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-total-energy-21",
+          "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "cited_excerpt": "In 2023, renewable energy provided about 9%, or 8.2 quadrillion British thermal units (quads)—1 quadrillion is the number 1 followed by 15 zeros—of total U.S. energy consumption.",
+          "expected_relation": "contradicts",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        },
+        {
+          "claim_id": "claim-total-energy-21",
+          "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "cited_excerpt": "The electric power sector accounted for about 39% of total U.S. renewable energy consumption in 2023, and about 21% of total U.S. electricity generation was from renewable energy sources.",
+          "expected_relation": "insufficient",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        }
+      ]
+    },
+    {
+      "case_id": "electricity-share-citation-association",
+      "research_question": "What share of U.S. electricity generation came from renewable sources in 2023?",
+      "categories": [
+        "supported",
+        "citation-correctness",
+        "incorrect-citation-association"
+      ],
+      "sources": [
+        {
+          "source_id": "eia-renewable-electricity",
+          "title": "Renewable energy explained",
+          "url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "publisher": "U.S. Energy Information Administration",
+          "provenance_note": "Frozen excerpt transcribed from the public U.S. Energy Information Administration page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "The electric power sector accounted for about 39% of total U.S. renewable energy consumption in 2023, and about 21% of total U.S. electricity generation was from renewable energy sources."
+          ]
+        },
+        {
+          "source_id": "nist-citation-decoy",
+          "title": "SI Units",
+          "url": "https://www.nist.gov/pml/owm/metric-si/si-units",
+          "publisher": "National Institute of Standards and Technology",
+          "provenance_note": "Frozen excerpt transcribed from the public National Institute of Standards and Technology page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "The SI is made up of 7 base units that define the 22 derived units with special names and symbols, which are illustrated in NIST SP 1247, SI Base Units Relationship Poster."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-electricity-share",
+          "text": "Renewable sources provided about 21% of total U.S. electricity generation in 2023.",
+          "expected_status": "verified",
+          "expected_supporting_source_urls": [
+            "https://www.eia.gov/energyexplained/renewable-sources/"
+          ],
+          "expected_contradicting_source_urls": [],
+          "evidence": [
+            {
+              "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+              "excerpt": "The electric power sector accounted for about 39% of total U.S. renewable energy consumption in 2023, and about 21% of total U.S. electricity generation was from renewable energy sources.",
+              "relation": "supports"
+            },
+            {
+              "source_url": "https://www.nist.gov/pml/owm/metric-si/si-units",
+              "excerpt": "The SI is made up of 7 base units that define the 22 derived units with special names and symbols, which are illustrated in NIST SP 1247, SI Base Units Relationship Poster.",
+              "relation": "unrelated"
+            }
+          ],
+          "label_rationale": "The EIA excerpt directly reports the 2023 electricity-generation share. The NIST excerpt concerns measurement units and is unrelated."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-electricity-share",
+          "source_url": "https://www.eia.gov/energyexplained/renewable-sources/",
+          "cited_excerpt": "The electric power sector accounted for about 39% of total U.S. renewable energy consumption in 2023, and about 21% of total U.S. electricity generation was from renewable energy sources.",
+          "expected_relation": "supports",
+          "citation_relevant": true,
+          "citation_supports_claim": true
+        },
+        {
+          "claim_id": "claim-electricity-share",
+          "source_url": "https://www.nist.gov/pml/owm/metric-si/si-units",
+          "cited_excerpt": "The SI is made up of 7 base units that define the 22 derived units with special names and symbols, which are illustrated in NIST SP 1247, SI Base Units Relationship Poster.",
+          "expected_relation": "unrelated",
+          "citation_relevant": false,
+          "citation_supports_claim": false
+        }
+      ]
+    },
+    {
+      "case_id": "solar-driver-contradicted-multiple-sources",
+      "research_question": "Do NASA's sources support solar activity as the cause of the recent global warming trend?",
+      "categories": [
+        "contradicted",
+        "multiple-sources-contradict"
+      ],
+      "sources": [
+        {
+          "source_id": "nasa-sun-faq",
+          "title": "Is the Sun causing global warming?",
+          "url": "https://science.nasa.gov/climate-change/faq/is-the-sun-causing-global-warming/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt transcribed from the public NASA Science page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "No. The Sun can influence Earth’s climate, but it isn’t responsible for the warming trend we’ve seen over recent decades."
+          ]
+        },
+        {
+          "source_id": "nasa-causes-solar",
+          "title": "The Causes of Climate Change",
+          "url": "https://science.nasa.gov/climate-change/causes/",
+          "publisher": "NASA Science",
+          "provenance_note": "Frozen excerpt transcribed from the public NASA Science page. The original retrieval date and archived historical page content cannot be independently established; no archive or content hash is claimed.",
+          "evidence_excerpts": [
+            "While the Sun has played a role in past climate changes, the evidence shows the current warming cannot be explained by the Sun."
+          ]
+        }
+      ],
+      "expected_claims": [
+        {
+          "claim_id": "claim-solar-causes-recent-warming",
+          "text": "Solar activity is responsible for the global warming trend observed over recent decades.",
+          "expected_status": "contradicted",
+          "expected_supporting_source_urls": [],
+          "expected_contradicting_source_urls": [
+            "https://science.nasa.gov/climate-change/faq/is-the-sun-causing-global-warming/",
+            "https://science.nasa.gov/climate-change/causes/"
+          ],
+          "evidence": [
+            {
+              "source_url": "https://science.nasa.gov/climate-change/faq/is-the-sun-causing-global-warming/",
+              "excerpt": "No. The Sun can influence Earth’s climate, but it isn’t responsible for the warming trend we’ve seen over recent decades.",
+              "relation": "contradicts"
+            },
+            {
+              "source_url": "https://science.nasa.gov/climate-change/causes/",
+              "excerpt": "While the Sun has played a role in past climate changes, the evidence shows the current warming cannot be explained by the Sun.",
+              "relation": "contradicts"
+            }
+          ],
+          "label_rationale": "Both NASA excerpts distinguish past solar influence from the recent warming trend and explicitly reject solar activity as its explanation."
+        }
+      ],
+      "citation_associations": [
+        {
+          "claim_id": "claim-solar-causes-recent-warming",
+          "source_url": "https://science.nasa.gov/climate-change/faq/is-the-sun-causing-global-warming/",
+          "cited_excerpt": "No. The Sun can influence Earth’s climate, but it isn’t responsible for the warming trend we’ve seen over recent decades.",
+          "expected_relation": "contradicts",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        },
+        {
+          "claim_id": "claim-solar-causes-recent-warming",
+          "source_url": "https://science.nasa.gov/climate-change/causes/",
+          "cited_excerpt": "While the Sun has played a role in past climate changes, the evidence shows the current warming cannot be explained by the Sun.",
+          "expected_relation": "contradicts",
+          "citation_relevant": true,
+          "citation_supports_claim": false
+        }
+      ]
+    }
+  ]
+}

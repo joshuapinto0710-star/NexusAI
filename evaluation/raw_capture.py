@@ -41,13 +41,13 @@ from tools.search import Source
 
 SettingOrigin = Literal["configured", "default", "unavailable"]
 _SETTING_FIELDS = {
-    "groq_model": "model_identifier",
+    "gemini_model": "model_identifier",
     "search_provider": "search_provider",
     "search_max_results": "search_max_results",
     "search_timeout_seconds": "search_timeout_seconds",
-    "groq_temperature": "groq_temperature",
-    "groq_timeout_seconds": "groq_timeout_seconds",
-    "groq_max_retries": "groq_max_retries",
+    "gemini_temperature": "gemini_temperature",
+    "gemini_timeout_seconds": "gemini_timeout_seconds",
+    "gemini_max_retries": "gemini_max_retries",
     "max_research_iterations": "configured_max_research_iterations",
 }
 _WORKFLOW_STATUSES = {
@@ -57,19 +57,21 @@ _WORKFLOW_STATUSES = {
     "verifying",
     "verification_complete",
     "completed",
+    "completed_with_unresolved_claims",
+    "partially_completed",
     "failed",
 }
 
 _BEARER_SECRET = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}")
 _ASSIGNED_SECRET = re.compile(
-    r"(?i)\b(?P<name>(?:groq|tavily|brave)[_-]?api[_-]?key|api[_-]?key|"
+    r"(?i)\b(?P<name>(?:gemini|groq|tavily|brave)[_-]?api[_-]?key|api[_-]?key|"
     r"access[_-]?token|refresh[_-]?token|token|secret|password|"
     r"authorization|key)(?P<separator>\s*[:=]\s*)"
     r"(?P<quote>['\"]?)(?P<value>[^\s,;'\"&]{8,})(?P=quote)"
 )
 _KNOWN_SECRET = re.compile(
     r"(?i)\b(?:gsk_[A-Za-z0-9_-]{8,}|tvly-[A-Za-z0-9_-]{8,}|"
-    r"sk-[A-Za-z0-9_-]{8,}|BSA[A-Za-z0-9_-]{16,})\b"
+    r"sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{35}|BSA[A-Za-z0-9_-]{16,})\b"
 )
 
 
@@ -116,9 +118,9 @@ class RawRuntimeMetadata(BaseModel):
     search_provider_origin: SettingOrigin
     search_max_results: int | None
     search_timeout_seconds: float | None
-    groq_temperature: float | None
-    groq_timeout_seconds: float | None
-    groq_max_retries: int | None
+    gemini_temperature: float | None
+    gemini_timeout_seconds: float | None
+    gemini_max_retries: int | None
     configured_max_research_iterations: int | None
     settings_origins: dict[str, SettingOrigin]
 
@@ -141,9 +143,9 @@ class RawRuntimeMetadata(BaseModel):
             "search_provider": self.search_provider,
             "search_max_results": self.search_max_results,
             "search_timeout_seconds": self.search_timeout_seconds,
-            "groq_temperature": self.groq_temperature,
-            "groq_timeout_seconds": self.groq_timeout_seconds,
-            "groq_max_retries": self.groq_max_retries,
+            "gemini_temperature": self.gemini_temperature,
+            "gemini_timeout_seconds": self.gemini_timeout_seconds,
+            "gemini_max_retries": self.gemini_max_retries,
             "configured_max_research_iterations": (
                 self.configured_max_research_iterations
             ),
@@ -375,7 +377,17 @@ class RawWorkflowCase(BaseModel):
             state.get(field) is not None
             for field in ("sources", "analysis", "verification", "report")
         )
-        if self.workflow_status == "completed":
+        verification = state.get("verification")
+        verification_status = (
+            verification.get("execution_status")
+            if isinstance(verification, dict)
+            else getattr(verification, "execution_status", None)
+        )
+        verification_not_adjudicated = verification_status == "not_adjudicated"
+        if self.workflow_status in {
+            "completed",
+            "completed_with_unresolved_claims",
+        }:
             if state_error is not None:
                 raise ValueError("Completed workflow states cannot contain an error.")
             if self.outcome == "completed":
@@ -385,7 +397,7 @@ class RawWorkflowCase(BaseModel):
                         "and report outputs."
                     )
                 _validate_completed_outputs(state)
-            elif outputs_present:
+            elif outputs_present and not verification_not_adjudicated:
                 raise ValueError(
                     "Complete workflow outputs cannot be classified as incomplete."
                 )
@@ -604,8 +616,6 @@ def _runtime_metadata() -> RawRuntimeMetadata:
         "langgraph",
         "langchain",
         "langchain-core",
-        "langchain-groq",
-        "groq",
         "pydantic",
         "pydantic-settings",
         "httpx",
@@ -619,13 +629,13 @@ def _runtime_metadata() -> RawRuntimeMetadata:
             package_versions[distribution] = None
 
     setting_fields = (
-        "groq_model",
+        "gemini_model",
         "search_provider",
         "search_max_results",
         "search_timeout_seconds",
-        "groq_temperature",
-        "groq_timeout_seconds",
-        "groq_max_retries",
+        "gemini_temperature",
+        "gemini_timeout_seconds",
+        "gemini_max_retries",
         "max_research_iterations",
     )
     try:
@@ -646,13 +656,13 @@ def _runtime_metadata() -> RawRuntimeMetadata:
             for field in setting_fields
         }
         config = {
-            "model_identifier": settings.groq_model,
+            "model_identifier": settings.gemini_model,
             "search_provider": settings.search_provider,
             "search_max_results": settings.search_max_results,
             "search_timeout_seconds": settings.search_timeout_seconds,
-            "groq_temperature": settings.groq_temperature,
-            "groq_timeout_seconds": settings.groq_timeout_seconds,
-            "groq_max_retries": settings.groq_max_retries,
+            "gemini_temperature": settings.gemini_temperature,
+            "gemini_timeout_seconds": settings.gemini_timeout_seconds,
+            "gemini_max_retries": settings.gemini_max_retries,
             "configured_max_research_iterations": (settings.max_research_iterations),
         }
         llm_configured = settings.llm_configured
@@ -666,14 +676,14 @@ def _runtime_metadata() -> RawRuntimeMetadata:
         git_worktree_dirty=dirty,
         llm_configured=llm_configured,
         model_identifier=config.get("model_identifier"),
-        model_identifier_origin=origins["groq_model"],
+        model_identifier_origin=origins["gemini_model"],
         search_provider=config.get("search_provider"),
         search_provider_origin=origins["search_provider"],
         search_max_results=config.get("search_max_results"),
         search_timeout_seconds=config.get("search_timeout_seconds"),
-        groq_temperature=config.get("groq_temperature"),
-        groq_timeout_seconds=config.get("groq_timeout_seconds"),
-        groq_max_retries=config.get("groq_max_retries"),
+        gemini_temperature=config.get("gemini_temperature"),
+        gemini_timeout_seconds=config.get("gemini_timeout_seconds"),
+        gemini_max_retries=config.get("gemini_max_retries"),
         configured_max_research_iterations=config.get(
             "configured_max_research_iterations"
         ),
@@ -717,7 +727,18 @@ def _safe_iteration_field(result: Any) -> int | None:
 def _outcome(state: dict[str, Any]) -> Literal["completed", "failed", "incomplete"]:
     if state.get("status") == "failed":
         return "failed"
-    if state.get("status") == "completed" and all(
+    verification = state.get("verification")
+    verification_status = (
+        verification.get("execution_status")
+        if isinstance(verification, dict)
+        else getattr(verification, "execution_status", None)
+    )
+    if verification_status == "not_adjudicated":
+        return "incomplete"
+    if state.get("status") in {
+        "completed",
+        "completed_with_unresolved_claims",
+    } and all(
         state.get(field) is not None
         for field in ("sources", "analysis", "verification", "report")
     ):

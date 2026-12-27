@@ -39,13 +39,13 @@ def _telemetry_fixture():
 
 def _runtime_metadata_fixture():
     unavailable = {
-        "groq_model": "unavailable",
+        "gemini_model": "unavailable",
         "search_provider": "unavailable",
         "search_max_results": "unavailable",
         "search_timeout_seconds": "unavailable",
-        "groq_temperature": "unavailable",
-        "groq_timeout_seconds": "unavailable",
-        "groq_max_retries": "unavailable",
+        "gemini_temperature": "unavailable",
+        "gemini_timeout_seconds": "unavailable",
+        "gemini_max_retries": "unavailable",
         "max_research_iterations": "unavailable",
     }
     return RawRuntimeMetadata(
@@ -61,9 +61,9 @@ def _runtime_metadata_fixture():
         search_provider_origin="unavailable",
         search_max_results=None,
         search_timeout_seconds=None,
-        groq_temperature=None,
-        groq_timeout_seconds=None,
-        groq_max_retries=None,
+        gemini_temperature=None,
+        gemini_timeout_seconds=None,
+        gemini_max_retries=None,
         configured_max_research_iterations=None,
         settings_origins=unavailable,
     )
@@ -333,6 +333,77 @@ def test_missing_optional_outputs_are_not_fabricated(monkeypatch):
     assert result.verification_claims is None
     assert result.report_output is None
     assert "sources" not in result.captured_state
+
+
+def test_partially_completed_verification_capture_is_incomplete_not_completed(
+    monkeypatch,
+):
+    state = _returned_state(research_id="research-id", query="Question")
+    state["status"] = "partially_completed"
+    state["verification"] = VerificationOutput(
+        claims=[
+            Claim(
+                claim="Unadjudicated claim.",
+                status="insufficient_evidence",
+                adjudication_status="not_adjudicated",
+            )
+        ],
+        execution_status="not_adjudicated",
+        failure_category="http_5xx",
+    )
+    monkeypatch.setattr(
+        "evaluation.raw_capture.run_research",
+        lambda query, research_id=None, max_iterations=None: state,
+    )
+
+    result = capture_case("case-1", "Question")
+
+    assert result.workflow_status == "partially_completed"
+    assert result.outcome == "incomplete"
+    assert result.verification_claims[0]["adjudication_status"] == "not_adjudicated"
+
+
+def test_historical_completed_status_with_provider_failure_is_not_scored_complete(
+    monkeypatch,
+):
+    state = _returned_state(research_id="research-id", query="Question")
+    state["verification"] = VerificationOutput(
+        claims=[
+            Claim(
+                claim="Unadjudicated claim.",
+                status="insufficient_evidence",
+                adjudication_status="not_adjudicated",
+            )
+        ],
+        execution_status="not_adjudicated",
+        failure_category="http_5xx",
+    )
+    monkeypatch.setattr(
+        "evaluation.raw_capture.run_research",
+        lambda query, research_id=None, max_iterations=None: state,
+    )
+
+    result = capture_case("case-1", "Question")
+
+    assert result.workflow_status == "completed"
+    assert result.outcome == "incomplete"
+
+
+def test_completed_workflow_with_adjudicated_unresolved_claims_is_complete(
+    monkeypatch,
+):
+    state = _returned_state(research_id="research-id", query="Question")
+    state["status"] = "completed_with_unresolved_claims"
+    state["verification"].execution_status = "completed"
+    monkeypatch.setattr(
+        "evaluation.raw_capture.run_research",
+        lambda query, research_id=None, max_iterations=None: state,
+    )
+
+    result = capture_case("case-1", "Question")
+
+    assert result.workflow_status == "completed_with_unresolved_claims"
+    assert result.outcome == "completed"
 
 
 def test_explicit_null_values_remain_distinguishable_from_absent_fields(monkeypatch):
@@ -653,6 +724,22 @@ def test_returned_workflow_error_is_sanitized_in_state_and_error_details(
     assert result.captured_state["error"] == ("Search failed: GROQ_API_KEY=[REDACTED]")
     assert result.error_details.workflow_error == result.captured_state["error"]
     assert "gsk_SecretValue123" not in json.dumps(result.model_dump(mode="json"))
+
+
+def test_gemini_key_in_returned_error_is_redacted(monkeypatch):
+    state = _returned_state(research_id="research-id", query="Question")
+    state["status"] = "failed"
+    key = "AIza" + "A" * 35
+    state["error"] = f"Provider error: GEMINI_API_KEY={key}"
+    monkeypatch.setattr(
+        "evaluation.raw_capture.run_research",
+        lambda query, research_id=None, max_iterations=None: state,
+    )
+
+    result = capture_case("case-1", "Question", research_id="research-id")
+
+    assert result.captured_state["error"] == "Provider error: GEMINI_API_KEY=[REDACTED]"
+    assert key not in json.dumps(result.model_dump(mode="json"))
 
 
 def test_nonsecret_runtime_metadata_is_recorded_without_credentials(monkeypatch):

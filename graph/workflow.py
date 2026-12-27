@@ -49,17 +49,20 @@ def _failure_details(
     exc: Exception,
     *,
     provider: ProviderName | None = None,
-    operation: ProviderOperationName,
+    operation: ProviderOperationName | None = None,
+    category_override: str | None = None,
 ) -> str:
-    operation_id = (
-        latest_provider_operation_id(
-            provider=provider,
-            operation=operation,
-            stage=stage,
+    operation_id = "not_applicable"
+    if operation is not None:
+        operation_id = (
+            latest_provider_operation_id(
+                provider=provider,
+                operation=operation,
+                stage=stage,
+            )
+            or "unavailable"
         )
-        or "unavailable"
-    )
-    category = exception_category(exc)
+    category = category_override or exception_category(exc)
     logger.error(
         "%s stage failed category=%s operation_id=%s",
         stage,
@@ -87,7 +90,6 @@ def supervisor_node(state: ResearchState) -> dict:
             "error": _failure_details(
                 "supervisor",
                 exc,
-                provider="groq",
                 operation="structured_llm_invocation",
             ),
             "trace": _trace(state, "supervisor", "failed"),
@@ -98,6 +100,19 @@ def route_stage(state: ResearchState) -> str:
     if state.get("status") == "failed":
         return "failure"
     return "continue"
+
+
+def route_research(state: ResearchState) -> str:
+    if state.get("status") == "failed":
+        return "failure"
+    if (
+        state.get("research_iteration", 0) > 1
+        and state.get("last_iteration_added_sources", 0) == 0
+        and state.get("analysis") is not None
+        and state.get("verification") is not None
+    ):
+        return "report"
+    return "analysis"
 
 
 def research_node(state: ResearchState) -> dict:
@@ -136,6 +151,7 @@ def research_node(state: ResearchState) -> dict:
                 "retrieval_diagnostics": state.get("retrieval_diagnostics", []),
                 "last_iteration_added_sources": 0,
                 "research_iteration": iteration,
+                "stop_reason": "No unexecuted research queries remained.",
                 "status": "analyzing",
                 "trace": _trace(
                     state,
@@ -161,6 +177,17 @@ def research_node(state: ResearchState) -> dict:
             canonicalize_url(source.url) not in before_keys for source in combined
         )
         sources = rank_sources(combined, state["query"])
+        stop_reason = None
+        if (
+            iteration > 1
+            and new_sources == 0
+            and state.get("analysis") is not None
+            and state.get("verification") is not None
+        ):
+            stop_reason = (
+                "Follow-up search returned no new sources; retained the previous "
+                "analysis and verification."
+            )
         try:
             set_final_workflow_ranks(retrieval_diagnostics, sources)
         except Exception:  # noqa: BLE001 - diagnostic failure must not change result
@@ -173,6 +200,7 @@ def research_node(state: ResearchState) -> dict:
             "executed_query_keys": list(executed_keys),
             "last_iteration_added_sources": new_sources,
             "research_iteration": iteration,
+            "stop_reason": stop_reason,
             "status": "analyzing",
             "trace": _trace(
                 state,
@@ -207,7 +235,6 @@ def analysis_node(state: ResearchState) -> dict:
             "error": _failure_details(
                 "analysis",
                 exc,
-                provider="groq",
                 operation="structured_llm_invocation",
             ),
             "trace": _trace(state, "analysis", "failed"),
@@ -239,7 +266,29 @@ def verification_node(state: ResearchState) -> dict:
             for query in verification.additional_queries
             if normalize_query(query) and normalize_query(query) not in executed_keys
         ]
-        if iteration >= maximum:
+        diagnostics = verification.follow_up_query_diagnostics.model_copy(
+            update={
+                "rejected_already_executed": sum(
+                    bool(normalize_query(query))
+                    and normalize_query(query) in executed_keys
+                    for query in verification.additional_queries
+                ),
+                "iteration_limit_prevented_research": bool(
+                    iteration >= maximum
+                    and verification.needs_additional_research
+                    and useful_queries
+                ),
+            }
+        )
+        if diagnostics != verification.follow_up_query_diagnostics:
+            verification = verification.model_copy(
+                update={"follow_up_query_diagnostics": diagnostics}
+            )
+        if verification.execution_status == "not_adjudicated":
+            stop_reason = (
+                "Verification was not adjudicated; follow-up research was not evaluated"
+            )
+        elif iteration >= maximum:
             stop_reason = "Maximum research iteration limit reached"
         elif not verification.needs_additional_research:
             stop_reason = "Verification requires no additional research"
@@ -250,11 +299,20 @@ def verification_node(state: ResearchState) -> dict:
                 "Previous iteration found no new sources; continuing with a new query"
             )
 
+        adjudicated = verification.execution_status != "not_adjudicated"
+        workflow_status = (
+            "verification_complete" if adjudicated else "verification_not_adjudicated"
+        )
+        trace_message = (
+            "Verification completed"
+            if adjudicated
+            else "Verification was not adjudicated"
+        )
         return {
             "verification": verification,
             "stop_reason": stop_reason,
-            "status": "verification_complete",
-            "trace": _trace(state, "verification", "Verification completed"),
+            "status": workflow_status,
+            "trace": _trace(state, "verification", trace_message),
         }
     except Exception as exc:  # noqa: BLE001 - preserve agent failures in graph state
         return {
@@ -262,7 +320,6 @@ def verification_node(state: ResearchState) -> dict:
             "error": _failure_details(
                 "verification",
                 exc,
-                provider="groq",
                 operation="structured_llm_invocation",
             ),
             "trace": _trace(state, "verification", "failed"),
@@ -292,15 +349,32 @@ def report_node(state: ResearchState) -> dict:
             ),
         }
     try:
-        report = generate_report(
+        report_args = (
             state["query"],
             state.get("sources", []),
             state.get("analysis"),
             state.get("verification"),
         )
+        if (
+            state.get("research_iteration", 0) > 1
+            and state.get("last_iteration_added_sources", 0) == 0
+            and state.get("stop_reason")
+        ):
+            report = generate_report(*report_args, stop_reason=state["stop_reason"])
+        else:
+            report = generate_report(*report_args)
         return {
             "report": report,
-            "status": "completed",
+            "status": (
+                "partially_completed"
+                if state["verification"].execution_status == "not_adjudicated"
+                else "completed_with_unresolved_claims"
+                if any(
+                    claim.status in {"unsupported", "insufficient_evidence"}
+                    for claim in state["verification"].claims
+                )
+                else "completed"
+            ),
             "trace": _trace(state, "report", "Report completed"),
         }
     except Exception as exc:  # noqa: BLE001 - preserve agent failures in graph state
@@ -309,8 +383,7 @@ def report_node(state: ResearchState) -> dict:
             "error": _failure_details(
                 "report",
                 exc,
-                provider="groq",
-                operation="structured_llm_invocation",
+                category_override="local_report_error",
             ),
             "trace": _trace(state, "report", "failed"),
         }
@@ -331,7 +404,12 @@ def route_verification(state: ResearchState) -> str:
             ),
         ),
     )
-    if verification and verification.needs_additional_research and iteration < maximum:
+    if (
+        verification
+        and verification.execution_status != "not_adjudicated"
+        and verification.needs_additional_research
+        and iteration < maximum
+    ):
         executed_keys = set(state.get("executed_query_keys", []))
         useful_queries = [
             query
@@ -378,8 +456,8 @@ def build_workflow():
     )
     graph.add_conditional_edges(
         "research",
-        route_stage,
-        {"continue": "analysis", "failure": "failure"},
+        route_research,
+        {"analysis": "analysis", "report": "report", "failure": "failure"},
     )
     graph.add_conditional_edges(
         "analysis",

@@ -43,7 +43,7 @@ stored beside the artifacts. Do not put credentials, `.env` contents, or
 provider tokens in that record.
 
 The production workflow may contact external search providers and, when
-configured, Groq. Search may still contact a provider when no LLM is
+configured, Google Gemini. Search may still contact a provider when no LLM is
 configured. `max_iterations` limits the research loop but is not a request,
 token, or spending cap; providers may receive multiple requests per case.
 Configure independent provider quotas or spending limits before proceeding.
@@ -164,7 +164,7 @@ question; expected claims, labels, evidence relations, and citation
 annotations are not passed to production.
 
 The following command is LIVE. Do not run it until approvals and external
-provider limits are in place. It may make search-provider and Groq calls.
+provider limits are in place. It may make search-provider and Gemini calls.
 
 ```powershell
 if (Test-Path -LiteralPath $RawPath) { throw "Raw capture already exists; use a new campaign." }
@@ -210,7 +210,7 @@ such.
 
 The current raw capture format is schema version 3. It preserves merged and
 reranked sources in workflow order and records actual provider HTTP attempts
-for search and Groq operations, including safe outcome categories, status
+for search and Gemini operations, including safe outcome categories, status
 codes, durations, retries, and fallbacks. It does not preserve raw provider
 responses, prompts, request URLs, headers, or response bodies. Version 2 raw
 captures remain readable but have no provider telemetry. It retains original
@@ -231,20 +231,19 @@ or validation. Collection statuses are distinct:
 - `not_started` means collection did not begin and does not establish that no
   uninstrumented request occurred.
 
-Provider failure and workflow outcome are independent. An HTTP/provider failure
-remains recorded as a failed provider outcome even when a deterministic
-verification fallback lets the workflow continue; a parsing failure after HTTP
-success is recorded as HTTP success plus operation failure. The synchronous
-Groq transport records one event per outbound request, including SDK and
-application retries, in request order. Events do not identify which retry layer
-caused each request. Offline tests do not verify live model support, provider
+Provider failure and workflow outcome are independent. A Gemini HTTP/provider
+failure remains recorded as a failed provider outcome and verification claims
+remain `NOT ADJUDICATED`; a parsing failure after HTTP success is recorded as
+HTTP success plus operation failure. The synchronous Gemini transport records
+one event per outbound request, including bounded application retries, in
+request order. Offline tests do not verify live model support, provider
 availability, account quotas, or live response behavior.
 
 **Do not execute the four-case live pilot unless every captured case passes the
 telemetry-readiness check.** The check rejects non-v3 captures; missing,
 incomplete, unavailable, not-started, or inconsistent telemetry; unknown
 provider configuration; zero observed requests; and missing configured
-operations. It compares traced Groq stages and executed search queries against
+operations. It compares traced Gemini stages and executed search queries against
 the recorded operations and attempts. Schema v3 completed cases must not claim
 complete telemetry with zero operations or attempts. Schema v2 remains
 readable as legacy data but is not pilot-ready.

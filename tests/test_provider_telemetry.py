@@ -76,7 +76,7 @@ def test_http_transport_records_each_attempt_without_request_details():
     with (
         provider_telemetry_scope() as collector,
         provider_operation(
-            provider="groq",
+            provider="gemini",
             operation="structured_llm_invocation",
             stage="analysis",
             max_attempts=2,
@@ -105,7 +105,7 @@ def test_http_success_followed_by_response_error_is_not_a_successful_operation()
         try:
             with (
                 provider_operation(
-                    provider="groq",
+                    provider="gemini",
                     operation="structured_llm_invocation",
                     stage="report",
                     max_attempts=1,
@@ -118,7 +118,7 @@ def test_http_success_followed_by_response_error_is_not_a_successful_operation()
                 raise ValueError("malformed structured output")
         except ValueError:
             record_provider_fallback(
-                provider="groq",
+                provider="gemini",
                 operation="structured_llm_invocation",
                 stage="report",
                 reason="invalid_provider_response",
@@ -203,7 +203,7 @@ def test_attempt_limit_mismatch_keeps_observed_attempts_and_marks_incomplete():
     with (
         provider_telemetry_scope() as collector,
         provider_operation(
-            provider="groq",
+            provider="gemini",
             operation="structured_llm_invocation",
             stage="analysis",
             max_attempts=1,

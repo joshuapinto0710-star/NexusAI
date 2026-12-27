@@ -1,7 +1,23 @@
 import os
+from collections import Counter
 
 import httpx
 import streamlit as st
+
+
+def _effective_result_status(payload: dict) -> str | None:
+    status = payload.get("status")
+    verification = payload.get("verification") or {}
+    if status == "completed":
+        if verification.get("execution_status") == "not_adjudicated":
+            return "partially_completed"
+        if any(
+            claim.get("status") in {"unsupported", "insufficient_evidence"}
+            for claim in verification.get("claims", [])
+        ):
+            return "completed_with_unresolved_claims"
+    return status
+
 
 st.set_page_config(
     page_title="NexusAI Research Assistant",
@@ -45,7 +61,7 @@ with st.sidebar:
         key="max_iterations",
     )
     st.divider()
-    st.caption("Live execution uses FastAPI, LangGraph, search, and Groq.")
+    st.caption("Live execution uses FastAPI, LangGraph, DuckDuckGo search, and Gemini.")
 
 query = st.text_area(
     "Research query",
@@ -88,14 +104,35 @@ if run_research:
                     if (
                         not isinstance(payload, dict)
                         or not isinstance(payload.get("research_id"), str)
-                        or payload.get("status") not in {"completed", "failed"}
+                        or payload.get("status")
+                        not in {
+                            "completed",
+                            "completed_with_unresolved_claims",
+                            "partially_completed",
+                            "failed",
+                        }
                     ):
                         raise ValueError("Invalid response schema")
                     st.session_state.research_result = payload
+                    effective_status = _effective_result_status(payload)
+                    status_labels = {
+                        "completed": "Research completed",
+                        "completed_with_unresolved_claims": (
+                            "Research completed with unresolved claims"
+                        ),
+                        "partially_completed": (
+                            "Research partially completed; verification not adjudicated"
+                        ),
+                        "failed": "Research failed",
+                    }
                     status.update(
-                        label="Research completed",
-                        state="complete",
-                        expanded=False,
+                        label=status_labels[effective_status],
+                        state=(
+                            "error"
+                            if effective_status in {"failed", "partially_completed"}
+                            else "complete"
+                        ),
+                        expanded=effective_status in {"failed", "partially_completed"},
                     )
             except (httpx.RequestError, ValueError, httpx.DecodingError):
                 status.update(
@@ -117,6 +154,17 @@ if result:
     analysis = result.get("analysis") or {}
     verification = result.get("verification") or {}
     sources = result.get("sources") or []
+    result_status = _effective_result_status(result)
+    if result_status == "partially_completed":
+        st.warning(
+            "Research completed partially. Verification was not adjudicated, so "
+            "the saved claims do not represent evidence-based judgments."
+        )
+    elif result_status == "completed_with_unresolved_claims":
+        st.info(
+            "Research completed and claims were adjudicated; some claims remain "
+            "insufficiently evidenced."
+        )
 
     tab_report, tab_analysis, tab_verification, tab_sources, tab_trace = st.tabs(
         ["Report", "Analysis", "Verification", "Sources", "Execution trace"]
@@ -135,6 +183,10 @@ if result:
             st.info("No report was produced.")
 
     with tab_analysis:
+        st.caption(
+            "Analysis-stage synthesis; these observations are not adjudicated "
+            "findings. See Verification for claim-level evidence status."
+        )
         st.subheader("Executive summary")
         st.write(analysis.get("executive_summary") or "No synthesis available.")
         st.subheader("Key findings")
@@ -147,15 +199,56 @@ if result:
     with tab_verification:
         st.subheader("Claim verification")
         claims = verification.get("claims", [])
+        not_adjudicated = verification.get(
+            "execution_status"
+        ) == "not_adjudicated" or any(
+            "verification was unavailable" in claim.get("rationale", "").casefold()
+            or "verification was not adjudicated"
+            in claim.get("rationale", "").casefold()
+            for claim in claims
+        )
+        if not_adjudicated:
+            category = verification.get("failure_category")
+            detail = f" Recorded failure category: `{category}`." if category else ""
+            st.warning(
+                "Verification did not complete. Claims are not adjudicated; this "
+                f"does not mean they lack supporting evidence.{detail}"
+            )
         if not claims:
             st.info("No claims were generated.")
+        counts = Counter(claim.get("status", "unknown") for claim in claims)
+        count_columns = st.columns(4)
+        count_columns[0].metric("Verified", counts["verified"])
+        count_columns[1].metric("Contradicted", counts["contradicted"])
+        count_columns[2].metric(
+            "Insufficient evidence",
+            0
+            if not_adjudicated
+            else counts["insufficient_evidence"] + counts["unsupported"],
+        )
+        count_columns[3].metric(
+            "Not adjudicated", len(claims) if not_adjudicated else 0
+        )
         for claim in claims:
-            label = claim["status"].upper()
-            with st.container(border=True):
-                st.markdown(f"**{label}** — {claim['claim']}")
+            label = (
+                "NOT ADJUDICATED"
+                if not_adjudicated
+                else "INSUFFICIENT EVIDENCE"
+                if claim["status"] in {"unsupported", "insufficient_evidence"}
+                else claim["status"].upper()
+            )
+            with st.expander(f"{label} — {claim['claim']}"):
                 if claim.get("rationale"):
                     st.caption(claim["rationale"])
-                for url in claim.get("source_urls", []):
+                if claim.get("evidence_excerpt"):
+                    st.caption("Evidence excerpt")
+                    st.text(claim["evidence_excerpt"])
+                urls = claim.get("source_urls", [])
+                if not urls:
+                    st.caption(
+                        "No retrieved source URL was associated with this claim."
+                    )
+                for url in urls:
                     st.markdown(f"[Source]({url})")
 
     with tab_sources:

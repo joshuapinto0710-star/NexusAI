@@ -1,32 +1,37 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from src.config import get_settings
 from src.llm import invoke_structured
-from src.provider_telemetry import record_skipped_provider_fallback
 
 
 class ResearchPlan(BaseModel):
-    search_queries: list[str] = Field(min_length=1)
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    search_queries: list[str]
     rationale: str
+
+    @field_validator("search_queries")
+    @classmethod
+    def require_search_queries(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("At least one search query is required.")
+        return value
 
 
 def supervise(query: str) -> tuple[list[str], str]:
     settings = get_settings()
-    if not settings.groq_api_key:
-        record_skipped_provider_fallback(
-            provider="groq",
-            operation="structured_llm_invocation",
-            stage="supervisor",
-            max_attempts=3 * (settings.groq_max_retries + 1),
-            reason="credential_unconfigured",
-        )
+    if not getattr(settings, "gemini_api_key", None):
         clean = " ".join(query.split())
         return [
             clean,
             f"{clean} sources evidence",
-        ], "Deterministic query planning used because GROQ_API_KEY is not configured."
+        ], (
+            "Deterministic query planning used because GEMINI_API_KEY is not configured."
+        )
     plan = invoke_structured(
-        "Create a concise research plan. Return 2-4 focused search queries.",
+        "Return exactly one JSON object matching the response schema, with the "
+        "required search_queries and rationale fields. The top-level response must "
+        "be an object, never an array. Create 2-4 focused search queries.",
         f"Research question: {query}",
         ResearchPlan,
         stage="supervisor",

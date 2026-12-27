@@ -11,4 +11,4 @@
 7. Review the cited report and its source links.
 8. For a safe failure demo, stop the API and submit again. The dashboard should show a generic connection message, not exception details.
 
-The research request is synchronous despite its current HTTP 202 response. Live research may use provider quota and should be run only when authorized. Do not use private campaign captures in a public demo.
+The research request is synchronous and returns HTTP 200 when the workflow completes. Live research may use Gemini and search provider quota and should be run only when authorized. Do not use private campaign captures in a public demo.

@@ -162,9 +162,7 @@ def test_diagnostic_failure_does_not_change_search_results(monkeypatch):
     monkeypatch.setattr(
         research_agent,
         "get_settings",
-        lambda: SimpleNamespace(
-            groq_api_key=None, search_max_results=1, search_provider="duckduckgo"
-        ),
+        lambda: SimpleNamespace(search_max_results=1, search_provider="duckduckgo"),
     )
     monkeypatch.setattr(
         research_agent,
@@ -192,9 +190,7 @@ def test_no_diagnostic_argument_preserves_legacy_search_behavior(monkeypatch):
     monkeypatch.setattr(
         research_agent,
         "get_settings",
-        lambda: SimpleNamespace(
-            groq_api_key=None, search_max_results=1, search_provider="duckduckgo"
-        ),
+        lambda: SimpleNamespace(search_max_results=1, search_provider="duckduckgo"),
     )
     assert (
         research_agent.research_search("Climate warming")

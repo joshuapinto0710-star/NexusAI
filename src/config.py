@@ -18,11 +18,11 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: str = "INFO"
 
-    groq_api_key: str | None = None
-    groq_model: str = "openai/gpt-oss-120b"
-    groq_temperature: float = Field(default=0.2, ge=0.0, le=2.0)
-    groq_timeout_seconds: float = Field(default=60.0, gt=0)
-    groq_max_retries: int = Field(default=2, ge=0, le=10)
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    gemini_timeout_seconds: float = Field(default=60.0, gt=0)
+    gemini_max_retries: int = Field(default=2, ge=0, le=10)
 
     search_provider: str = "duckduckgo"
     tavily_api_key: str | None = None
@@ -43,7 +43,7 @@ class Settings(BaseSettings):
 
     @property
     def llm_configured(self) -> bool:
-        return bool(self.groq_api_key)
+        return bool(self.gemini_api_key)
 
     @property
     def database_file(self) -> Path:

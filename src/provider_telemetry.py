@@ -22,7 +22,7 @@ from pydantic import (
 )
 from tenacity import RetryError
 
-ProviderName = Literal["duckduckgo", "tavily", "brave", "groq"]
+ProviderName = Literal["duckduckgo", "tavily", "brave", "groq", "gemini"]
 ProviderOperationName = Literal["web_search", "structured_llm_invocation"]
 ProviderStage = Literal["research", "supervisor", "analysis", "verification", "report"]
 AttemptOutcome = Literal["success", "failure"]
@@ -46,6 +46,12 @@ FallbackReason = Literal[
     "provider_request_failed",
     "invalid_provider_response",
 ]
+RetryReason = Literal[
+    "rate_limit",
+    "temporary_service_failure",
+    "connection_error",
+    "timeout",
+]
 CollectionErrorCategory = Literal[
     "attempt_recording_failed",
     "operation_recording_failed",
@@ -62,6 +68,7 @@ class ProviderAttemptEvent(BaseModel):
     operation_id: str = Field(min_length=1)
     sequence: int = Field(ge=1)
     provider: ProviderName
+    model_id: str | None = None
     operation: ProviderOperationName
     stage: ProviderStage
     attempt_number: int = Field(ge=1)
@@ -72,9 +79,15 @@ class ProviderAttemptEvent(BaseModel):
     outcome: AttemptOutcome
     exception_category: ExceptionCategory | None = None
     http_status_code: int | None = Field(default=None, ge=100, le=599)
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    total_tokens: int | None = Field(default=None, ge=0)
     retry_scheduled: bool
+    retry_reason_category: RetryReason | None = None
     fallback_used: bool
     fallback_reason_category: FallbackReason | None = None
+    fallback_attempt: bool = False
+    fallback_attempt_reason_category: FallbackReason | None = None
     final_outcome: FinalOutcome
 
     @field_validator("started_at", "finished_at")
@@ -102,6 +115,10 @@ class ProviderAttemptEvent(BaseModel):
             raise ValueError("Fallback attempts must record fallback_success.")
         if not self.fallback_used and self.final_outcome == "fallback_success":
             raise ValueError("fallback_success requires fallback_used.")
+        if self.fallback_attempt != (self.fallback_attempt_reason_category is not None):
+            raise ValueError(
+                "Fallback attempt flag and reason must be supplied together."
+            )
         return self
 
 
@@ -110,6 +127,7 @@ class ProviderOperationRecord(BaseModel):
 
     operation_id: str = Field(min_length=1)
     provider: ProviderName
+    model_id: str | None = None
     operation: ProviderOperationName
     stage: ProviderStage
     max_attempts: int = Field(ge=1)
@@ -122,6 +140,8 @@ class ProviderOperationRecord(BaseModel):
     exception_category: ExceptionCategory | None = None
     fallback_used: bool
     fallback_reason_category: FallbackReason | None = None
+    fallback_attempt: bool = False
+    fallback_attempt_reason_category: FallbackReason | None = None
     skip_reason_category: (
         Literal["credential_unconfigured", "request_not_observed"] | None
     ) = None
@@ -143,6 +163,10 @@ class ProviderOperationRecord(BaseModel):
             raise ValueError("Fallback operations must record fallback_success.")
         if not self.fallback_used and self.final_outcome == "fallback_success":
             raise ValueError("fallback_success requires fallback_used.")
+        if self.fallback_attempt != (self.fallback_attempt_reason_category is not None):
+            raise ValueError(
+                "Fallback attempt flag and reason must be supplied together."
+            )
         if self.provider_outcome == "skipped":
             if self.attempt_event_ids or self.skip_reason_category is None:
                 raise ValueError(
@@ -210,6 +234,7 @@ class ProviderTelemetry(BaseModel):
                 raise ValueError("Provider attempt references an unknown operation.")
             if (
                 attempt.provider != operation.provider
+                or attempt.model_id != operation.model_id
                 or attempt.operation != operation.operation
                 or attempt.stage != operation.stage
                 or attempt.max_attempts != operation.max_attempts
@@ -365,11 +390,13 @@ class ProviderTelemetryCollector:
         operation: ProviderOperationName,
         stage: ProviderStage,
         max_attempts: int,
+        model_id: str | None = None,
     ) -> dict[str, Any]:
         now = datetime.now(UTC)
         record: dict[str, Any] = {
             "operation_id": str(uuid4()),
             "provider": provider,
+            "model_id": model_id,
             "operation": operation,
             "stage": stage,
             "max_attempts": max_attempts,
@@ -381,6 +408,8 @@ class ProviderTelemetryCollector:
             "exception_category": None,
             "fallback_used": False,
             "fallback_reason_category": None,
+            "fallback_attempt": False,
+            "fallback_attempt_reason_category": None,
             "skip_reason_category": None,
         }
         with self._lock:
@@ -392,17 +421,23 @@ class ProviderTelemetryCollector:
     def start_attempt(self, operation_record: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             attempts = self._operation_attempts[operation_record["operation_id"]]
+
             if len(attempts) >= operation_record["max_attempts"]:
                 self.mark_collection_error("attempt_limit_exceeded")
+
             self._sequence += 1
+
             for previous in attempts:
                 previous["retry_scheduled"] = True
+
             now = datetime.now(UTC)
+
             attempt: dict[str, Any] = {
                 "event_id": str(uuid4()),
                 "operation_id": operation_record["operation_id"],
                 "sequence": self._sequence,
                 "provider": operation_record["provider"],
+                "model_id": operation_record.get("model_id"),
                 "operation": operation_record["operation"],
                 "stage": operation_record["stage"],
                 "attempt_number": len(attempts) + 1,
@@ -414,13 +449,23 @@ class ProviderTelemetryCollector:
                 "outcome": None,
                 "exception_category": None,
                 "http_status_code": None,
+                "input_tokens": None,
+                "output_tokens": None,
+                "total_tokens": None,
                 "retry_scheduled": False,
+                "retry_reason_category": None,
                 "fallback_used": False,
                 "fallback_reason_category": None,
+                "fallback_attempt": operation_record["fallback_attempt"],
+                "fallback_attempt_reason_category": operation_record[
+                    "fallback_attempt_reason_category"
+                ],
                 "final_outcome": None,
             }
+
             attempts.append(attempt)
             operation_record["attempt_event_ids"].append(attempt["event_id"])
+
             return attempt
 
     def discard_unstarted_attempt(
@@ -445,6 +490,9 @@ class ProviderTelemetryCollector:
         outcome: AttemptOutcome,
         failure_category: ExceptionCategory | None = None,
         status_code: int | None = None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+        total_tokens: int | None = None,
     ) -> None:
         try:
             with self._lock:
@@ -456,10 +504,17 @@ class ProviderTelemetryCollector:
                 attempt["outcome"] = outcome
                 attempt["exception_category"] = failure_category
                 attempt["http_status_code"] = status_code
+                attempt["input_tokens"] = input_tokens
+                attempt["output_tokens"] = output_tokens
+                attempt["total_tokens"] = total_tokens
         except (AttributeError, KeyError, TypeError):
             self.mark_collection_error("attempt_recording_failed")
 
-    def schedule_retry(self, operation_record: dict[str, Any] | None) -> None:
+    def schedule_retry(
+        self,
+        operation_record: dict[str, Any] | None,
+        reason: RetryReason | None = None,
+    ) -> None:
         if operation_record is None:
             return
         try:
@@ -467,6 +522,7 @@ class ProviderTelemetryCollector:
                 attempts = self._operation_attempts[operation_record["operation_id"]]
                 if attempts:
                     attempts[-1]["retry_scheduled"] = True
+                    attempts[-1]["retry_reason_category"] = reason
         except (KeyError, TypeError):
             self.mark_collection_error("attempt_recording_failed")
 
@@ -527,6 +583,10 @@ class ProviderTelemetryCollector:
                 for attempt in attempts:
                     attempt["fallback_used"] = fallback_reason is not None
                     attempt["fallback_reason_category"] = fallback_reason
+                    attempt["fallback_attempt"] = operation_record["fallback_attempt"]
+                    attempt["fallback_attempt_reason_category"] = operation_record[
+                        "fallback_attempt_reason_category"
+                    ]
                     attempt["final_outcome"] = operation_record["final_outcome"]
                     attempt["retry_scheduled"] = attempt["attempt_number"] < len(
                         attempts
@@ -680,6 +740,10 @@ _CURRENT_OPERATION: ContextVar[ProviderOperationContext | None] = ContextVar(
     "nexusai_provider_telemetry_operation",
     default=None,
 )
+_CURRENT_REQUEST_OPERATION: ContextVar[str | None] = ContextVar(
+    "nexusai_provider_telemetry_request_operation",
+    default=None,
+)
 _LAST_TELEMETRY: ContextVar[ProviderTelemetry | None] = ContextVar(
     "nexusai_last_provider_telemetry",
     default=None,
@@ -730,6 +794,7 @@ class ProviderOperationContext:
         operation: ProviderOperationName,
         stage: ProviderStage,
         max_attempts: int,
+        model_id: str | None = None,
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least one.")
@@ -737,6 +802,7 @@ class ProviderOperationContext:
         self.operation = operation
         self.stage = stage
         self.max_attempts = max_attempts
+        self.model_id = model_id
         self.collector: ProviderTelemetryCollector | None = None
         self.record: dict[str, Any] | None = None
         self._scope = provider_telemetry_scope()
@@ -746,6 +812,7 @@ class ProviderOperationContext:
             Literal["credential_unconfigured", "request_not_observed"] | None
         ) = None
         self._fallback_reason: FallbackReason | None = None
+        self._fallback_attempt_reason: FallbackReason | None = None
 
     def __enter__(self) -> Self:
         self.collector = self._scope.__enter__()
@@ -755,6 +822,7 @@ class ProviderOperationContext:
                 operation=self.operation,
                 stage=self.stage,
                 max_attempts=self.max_attempts,
+                model_id=self.model_id,
             )
             self._operation_token = _CURRENT_OPERATION.set(self)
         except Exception:  # noqa: BLE001 - prevent requests without operation records
@@ -764,6 +832,10 @@ class ProviderOperationContext:
     def __exit__(self, exc_type, exc, traceback) -> bool:
         self._exception = exc
         if self.collector is not None and self.record is not None:
+            self.record["fallback_attempt"] = self._fallback_attempt_reason is not None
+            self.record["fallback_attempt_reason_category"] = (
+                self._fallback_attempt_reason
+            )
             self.collector.finalize_operation(
                 self.record,
                 exception=exc,
@@ -787,6 +859,9 @@ class ProviderOperationContext:
     def mark_fallback(self, reason: FallbackReason) -> None:
         self._fallback_reason = reason
 
+    def mark_fallback_attempt(self, reason: FallbackReason) -> None:
+        self._fallback_attempt_reason = reason
+
     def request(self, call: Callable[[], Any]) -> Any:
         if self.collector is None:
             raise ProviderTelemetryRecordingError("Provider telemetry is not active.")
@@ -795,15 +870,22 @@ class ProviderOperationContext:
             raise ProviderTelemetryRecordingError(
                 "Provider operation could not be recorded."
             )
+
         try:
             attempt = self.collector.start_attempt(self.record)
-        except Exception:  # noqa: BLE001 - never issue an unaccounted request
-            self.collector.discard_unstarted_attempt(self.record)
-            self.collector.mark_collection_error("attempt_recording_failed")
+        except ProviderTelemetryRecordingError:
+            raise
+        except Exception as exc:
+            try:
+                self.collector.mark_collection_error("attempt_recording_failed")
+            except Exception:  # noqa: BLE001, S110
+                pass
             self.skip("request_not_observed")
             raise ProviderTelemetryRecordingError(
                 "Provider attempt could not be recorded."
-            ) from None
+            ) from exc
+
+        token = _CURRENT_REQUEST_OPERATION.set(self.record["operation_id"])
         try:
             response = call()
         except Exception as exc:
@@ -813,36 +895,72 @@ class ProviderOperationContext:
                     outcome="failure",
                     failure_category=exception_category(exc),
                 )
-            except Exception:  # noqa: BLE001 - mark telemetry incomplete, keep failure
-                self.collector.mark_collection_error("attempt_recording_failed")
+            except Exception:  # noqa: BLE001
+                try:
+                    self.collector.mark_collection_error("attempt_recording_failed")
+                except Exception:  # noqa: BLE001, S110
+                    pass
             raise
+        finally:
+            _CURRENT_REQUEST_OPERATION.reset(token)
 
         status_code = getattr(response, "status_code", None)
-        if isinstance(status_code, int) and status_code >= 400:
-            if status_code < 500:
-                category: ExceptionCategory = "http_4xx"
-            elif status_code >= 500:
-                category = "http_5xx"
-            else:
-                category = "http_other"
+        input_tokens = None
+        output_tokens = None
+        total_tokens = None
+        if isinstance(response, httpx.Response):
             try:
+                if not response.is_stream_consumed:
+                    response.read()
+                payload = response.json()
+                usage = payload.get("usage", payload.get("usageMetadata", {}))
+                if isinstance(usage, dict):
+                    input_value = usage.get(
+                        "prompt_tokens", usage.get("promptTokenCount")
+                    )
+                    output_value = usage.get(
+                        "completion_tokens", usage.get("candidatesTokenCount")
+                    )
+                    total_value = usage.get(
+                        "total_tokens", usage.get("totalTokenCount")
+                    )
+                    if isinstance(input_value, int) and input_value >= 0:
+                        input_tokens = input_value
+                    if isinstance(output_value, int) and output_value >= 0:
+                        output_tokens = output_value
+                    if isinstance(total_value, int) and total_value >= 0:
+                        total_tokens = total_value
+            except Exception:  # noqa: BLE001, S110 - telemetry must not alter provider responses
+                pass
+        try:
+            if isinstance(status_code, int) and status_code >= 400:
+                category: ExceptionCategory = (
+                    "http_4xx" if status_code < 500 else "http_5xx"
+                )
                 self.collector.finish_attempt(
                     attempt,
                     outcome="failure",
                     failure_category=category,
                     status_code=status_code,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    total_tokens=total_tokens,
                 )
-            except Exception:  # noqa: BLE001 - mark telemetry incomplete
-                self.collector.mark_collection_error("attempt_recording_failed")
-        else:
-            try:
+            else:
                 self.collector.finish_attempt(
                     attempt,
                     outcome="success",
-                    status_code=status_code if isinstance(status_code, int) else None,
+                    status_code=(status_code if isinstance(status_code, int) else None),
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    total_tokens=total_tokens,
                 )
-            except Exception:  # noqa: BLE001 - mark telemetry incomplete
+        except Exception:  # noqa: BLE001
+            try:
                 self.collector.mark_collection_error("attempt_recording_failed")
+            except Exception:  # noqa: BLE001, S110
+                pass
+
         return response
 
 
@@ -852,12 +970,14 @@ def provider_operation(
     operation: ProviderOperationName,
     stage: ProviderStage,
     max_attempts: int,
+    model_id: str | None = None,
 ) -> ProviderOperationContext:
     return ProviderOperationContext(
         provider=provider,
         operation=operation,
         stage=stage,
         max_attempts=max_attempts,
+        model_id=model_id,
     )
 
 
@@ -873,12 +993,35 @@ def perform_provider_request(call: Callable[[], Any]) -> Any:
     return operation.request(call)
 
 
+def _retry_reason(exc: BaseException | None) -> RetryReason | None:
+    if isinstance(exc, (httpx.TimeoutException,)):
+        return "timeout"
+    if (
+        isinstance(exc, (httpx.NetworkError,))
+        or type(exc).__name__ == "APIConnectionError"
+    ):
+        return "connection_error"
+    status_code = getattr(exc, "status_code", None)
+    if isinstance(exc, httpx.HTTPStatusError):
+        status_code = exc.response.status_code
+    if status_code == 429:
+        return "rate_limit"
+    if (
+        isinstance(status_code, int)
+        and status_code in {408, 409}
+        or (isinstance(status_code, int) and status_code >= 500)
+    ):
+        return "temporary_service_failure"
+    return None
+
+
 def mark_provider_retry_scheduled(retry_state: object | None = None) -> None:
-    _ = retry_state
     operation = _CURRENT_OPERATION.get()
     if operation is None or operation.collector is None or operation.record is None:
         return
-    operation.collector.schedule_retry(operation.record)
+    outcome = getattr(retry_state, "outcome", None)
+    exception = outcome.exception() if outcome is not None else None
+    operation.collector.schedule_retry(operation.record, _retry_reason(exception))
 
 
 def record_skipped_provider_fallback(
@@ -953,20 +1096,27 @@ def latest_provider_operation_id(
 
 
 class ProviderAttemptTransport(httpx.BaseTransport):
-    """HTTPX transport wrapper that records each actual Groq request attempt."""
+    """HTTPX transport wrapper that records each actual LLM request attempt."""
 
     def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
         self._transport = transport or httpx.HTTPTransport()
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         operation = _CURRENT_OPERATION.get()
-        if operation is None or operation.provider != "groq":
+        if operation is None or operation.provider != "gemini":
             collector = _CURRENT_COLLECTOR.get()
             if collector is not None:
                 collector.mark_collection_error("attempt_recording_failed")
             raise ProviderTelemetryRecordingError(
-                "Groq request has no active telemetry operation."
+                "LLM request has no active provider telemetry operation."
             )
+
+        if (
+            operation.record is not None
+            and _CURRENT_REQUEST_OPERATION.get() == operation.record["operation_id"]
+        ):
+            return self._transport.handle_request(request)
+
         return operation.request(lambda: self._transport.handle_request(request))
 
     def close(self) -> None:

@@ -96,9 +96,22 @@ def _load_result(research_id: str) -> dict[str, Any] | None:
 
 
 def _response(result: dict[str, Any]) -> ResearchResponse:
+    status = result.get("status", "failed")
+    verification = result.get("verification")
+    if hasattr(verification, "model_dump"):
+        verification = verification.model_dump(mode="json")
+    if status == "completed" and isinstance(verification, dict):
+        if verification.get("execution_status") == "not_adjudicated":
+            status = "partially_completed"
+        elif any(
+            isinstance(claim, dict)
+            and claim.get("status") in {"unsupported", "insufficient_evidence"}
+            for claim in verification.get("claims", [])
+        ):
+            status = "completed_with_unresolved_claims"
     return ResearchResponse(
         research_id=result["research_id"],
-        status=result.get("status", "failed"),
+        status=status,
         query=result["query"],
         sources=result.get("sources", []),
         analysis=result.get("analysis"),
@@ -119,7 +132,9 @@ async def root() -> dict[str, str]:
 async def health() -> dict[str, object]:
     return {
         "status": "healthy",
-        "groq_configured": settings.llm_configured,
+        "llm_provider": "gemini",
+        "gemini_configured": bool(settings.gemini_api_key),
+        "llm_configured": settings.llm_configured,
         "search_provider": settings.search_provider,
     }
 

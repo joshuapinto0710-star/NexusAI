@@ -49,14 +49,17 @@ def test_dashboard_renders_mocked_results_and_sources(monkeypatch):
             },
             "analysis": {"executive_summary": "Fixture synthesis", "key_findings": []},
             "verification": {
+                "execution_status": "not_adjudicated",
+                "failure_category": "http_4xx",
                 "claims": [
                     {
                         "claim": "Fixture claim",
                         "status": "insufficient_evidence",
                         "rationale": "Evidence was limited.",
+                        "evidence_excerpt": "Fixture exact evidence excerpt.",
                         "source_urls": [],
                     }
-                ]
+                ],
             },
             "sources": [
                 {
@@ -79,8 +82,15 @@ def test_dashboard_renders_mocked_results_and_sources(monkeypatch):
     rendered = "\n".join(item.value for item in app.markdown)
     assert not app.exception
     assert "Fixture report" in rendered
-    assert "Fixture claim" in rendered
+    assert any("Analysis-stage synthesis" in item.value for item in app.caption)
+    assert any("Fixture claim" in item.proto.label for item in app.get("expander"))
+    assert any("NOT ADJUDICATED" in item.proto.label for item in app.get("expander"))
+    assert any("did not complete" in item.value for item in app.warning)
+    assert any("Research completed partially" in item.value for item in app.warning)
     assert "Fixture source" in rendered
+    assert any(
+        "Fixture exact evidence excerpt" in item.value for item in app.get("text")
+    )
     assert app.get("download_button")
 
 

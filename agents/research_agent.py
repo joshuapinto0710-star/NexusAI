@@ -1,7 +1,6 @@
 import logging
 
 from src.config import get_settings
-from src.llm import create_llm
 from src.provider_telemetry import latest_provider_operation_id
 from tools.retrieval import normalize_query, rank_sources
 from tools.retrieval_diagnostics import (
@@ -9,7 +8,7 @@ from tools.retrieval_diagnostics import (
     set_retained_after_limit,
     update_query_summary,
 )
-from tools.search import SearchTool, Source
+from tools.search import SearchTool, Source, fetch_source_contents
 
 logger = logging.getLogger("nexusai")
 
@@ -24,8 +23,6 @@ def research_search(
     iteration: int = 1,
 ) -> list[Source]:
     settings = get_settings()
-    if settings.groq_api_key:
-        create_llm()
     tool = SearchTool()
     found: list[Source] = []
     queries = (
@@ -66,6 +63,7 @@ def research_search(
                 continue
     ranked_results = rank_sources(found, query)
     selected = ranked_results[: settings.search_max_results]
+    selected = fetch_source_contents(selected)
     if retrieval_diagnostics is not None:
         try:
             set_retained_after_limit(retrieval_diagnostics[diagnostic_start:], selected)

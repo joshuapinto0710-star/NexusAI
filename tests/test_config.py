@@ -1,7 +1,12 @@
 import pytest
+from pydantic import BaseModel
 
 from src.config import Settings, get_settings
-from src.llm import LLMConfigurationError, create_llm
+from src.llm import LLMConfigurationError, invoke_structured
+
+
+class _Response(BaseModel):
+    value: str
 
 
 def test_settings_validation():
@@ -15,8 +20,8 @@ def test_invalid_search_provider():
         Settings(search_provider="invalid")
 
 
-def test_llm_requires_api_key(monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "")
+def test_llm_requires_gemini_api_key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     get_settings.cache_clear()
     with pytest.raises(LLMConfigurationError):
-        create_llm()
+        invoke_structured("system", "user", _Response)

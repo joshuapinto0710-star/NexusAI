@@ -66,13 +66,13 @@ REVIEWER = "test-reviewer"
 
 def _runtime_fixture() -> RawRuntimeMetadata:
     origins = {
-        "groq_model": "configured",
+        "gemini_model": "configured",
         "search_provider": "configured",
         "search_max_results": "unavailable",
         "search_timeout_seconds": "unavailable",
-        "groq_temperature": "unavailable",
-        "groq_timeout_seconds": "unavailable",
-        "groq_max_retries": "unavailable",
+        "gemini_temperature": "unavailable",
+        "gemini_timeout_seconds": "unavailable",
+        "gemini_max_retries": "unavailable",
         "max_research_iterations": "unavailable",
     }
     return RawRuntimeMetadata(
@@ -88,9 +88,9 @@ def _runtime_fixture() -> RawRuntimeMetadata:
         search_provider_origin="configured",
         search_max_results=None,
         search_timeout_seconds=None,
-        groq_temperature=None,
-        groq_timeout_seconds=None,
-        groq_max_retries=None,
+        gemini_temperature=None,
+        gemini_timeout_seconds=None,
+        gemini_max_retries=None,
         configured_max_research_iterations=None,
         settings_origins=origins,
     )
@@ -106,7 +106,7 @@ def _workflow_state(
     with provider_telemetry_scope() as collector:
         for stage in ("supervisor", "analysis", "verification", "report"):
             with provider_operation(
-                provider="groq",
+                provider="gemini",
                 operation="structured_llm_invocation",
                 stage=stage,
                 max_attempts=3,
@@ -296,14 +296,16 @@ def test_pilot_readiness_rejects_noncomplete_telemetry(
         validate_pilot_readiness(invalid_run)
 
 
-def test_pilot_readiness_rejects_missing_configured_operation(monkeypatch):
+def test_pilot_readiness_allows_deterministic_report_without_llm_operation(
+    monkeypatch,
+):
     _raw_run, _benchmark, raw_bytes, *_ = _context(monkeypatch)
     payload = json.loads(raw_bytes)
     telemetry = payload["cases"][0]["provider_telemetry"]
     report_operation = next(
         operation
         for operation in telemetry["operations"]
-        if operation["provider"] == "groq" and operation["stage"] == "report"
+        if operation["provider"] == "gemini" and operation["stage"] == "report"
     )
     telemetry["operations"].remove(report_operation)
     telemetry["attempts"] = [
@@ -312,13 +314,9 @@ def test_pilot_readiness_rejects_missing_configured_operation(monkeypatch):
         if attempt["operation_id"] != report_operation["operation_id"]
     ]
     payload["cases"][0]["captured_state"]["provider_telemetry"] = telemetry
-    invalid_run = RawWorkflowRun.model_validate(payload)
+    run_without_report_provider = RawWorkflowRun.model_validate(payload)
 
-    errors = pilot_readiness_errors(invalid_run)
-    assert any(
-        "stage report expected 1 Groq operations, observed 0" in error
-        for error in errors
-    )
+    assert pilot_readiness_errors(run_without_report_provider) == []
 
 
 def test_aligned_evaluator_blocks_incomplete_v3_telemetry(monkeypatch, tmp_path):

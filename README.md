@@ -1,18 +1,27 @@
-# NexusAI - Multi-Agent Research Assistant
+# NexusAI - AI Research and Evidence-Verification System
 
-NexusAI is a portfolio research assistant that accepts a research query, retrieves web sources, analyzes findings, checks claims against available evidence, and produces a cited Markdown report. It is a local prototype, not a production service.
+NexusAI is a portfolio research and evidence-verification system that accepts a research query, retrieves web sources, analyzes findings, checks claims against available evidence, and produces a cited Markdown report. It is built with Python, LangGraph, Gemini, DuckDuckGo, FastAPI, Streamlit, SQLite, and Pydantic. It is a local prototype, not a production service.
 
 ## Problem Statement
 
 Unstructured AI research can introduce fabricated citations and unsupported claims. NexusAI separates retrieval, analysis, verification, and report generation, and it never marks a claim as verified without an associated source URL.
 
+## Project Objectives
+
+- Separate web retrieval, analysis, claim verification, and report generation into auditable stages.
+- Tie every verified claim to a retrieved source URL and an exact evidence excerpt from the page text.
+- Distinguish verified, contradicted, insufficient-evidence, and `NOT ADJUDICATED` outcomes instead of forcing a binary answer.
+- Keep provider failures safe and visible: bounded retries, sanitized errors, and partial results that are never presented as verified.
+- Provide reproducible offline evaluation inputs and tests that do not require live provider calls.
+
 ## Key Features
 
 - Typed LangGraph workflow with five connected agents
-- Configurable multi-provider real web search
-- Groq LLM integration with structured Pydantic outputs
+- Configurable search providers (DuckDuckGo, Tavily, Brave) with source page fetching
+- Gemini-only structured Pydantic outputs for every LLM-enabled stage
+- Bounded Gemini retries with sanitized errors; provider failure marks claims `NOT ADJUDICATED`
 - Source deduplication and credibility-oriented ranking
-- Claim verification with verified, contradicted, unsupported, and insufficient-evidence statuses
+- Claim verification with verified, contradicted, unsupported, insufficient-evidence, and `NOT ADJUDICATED` statuses
 - FastAPI endpoints and SQLite research result retrieval
 - Streamlit research dashboard with report downloads
 - Objective evaluation metrics and reproducible test cases
@@ -37,7 +46,7 @@ The supervisor creates a research plan, the research agent uses a real search pr
 
 - Python 3.12
 - LangGraph and LangChain
-- Groq and ChatGroq
+- Google Gemini through the REST API
 - Pydantic and pydantic-settings
 - FastAPI
 - Streamlit
@@ -64,10 +73,14 @@ NexusAI/
 ## Installation on Windows
 
 ```powershell
-# Run these commands from the cloned repository root.
+git clone https://github.com/joshuapinto0710-star/NexusAI.git
+cd NexusAI
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-lock.txt
 ```
+
+For tests and lint checks, install the development requirements instead with `python -m pip install -r requirements-dev.txt`.
 
 Python 3.12 is the target runtime. `requirements-lock.txt` records the complete dependency set from the validated Windows Python 3.12 environment. `requirements.txt` and `requirements-dev.txt` pin direct application and development dependencies for other compatible environments.
 
@@ -81,26 +94,37 @@ Copy-Item .env.example .env
 
 Edit `.env` locally. Never commit it or print its contents.
 
-## Groq API Setup
+## LLM Provider Setup
 
-Set `GROQ_API_KEY` in `.env`. Select a supported model with `GROQ_MODEL`. The example uses `openai/gpt-oss-120b`; verify availability for the account through Groq's model catalog before live use.
+NexusAI uses Google Gemini as its only LLM provider. Set `GEMINI_API_KEY` in
+`.env`; keys remain environment based and are never stored in source control.
+Gemini uses the REST `generateContent` API. `GEMINI_MODEL` defaults to
+`gemini-3.5-flash-lite`. `GEMINI_MAX_RETRIES` controls bounded application
+retries (at most three total attempts), and `GEMINI_TIMEOUT_SECONDS` controls
+the request timeout. `GEMINI_TEMPERATURE` defaults to `0.2`. There is no
+provider selection or fallback setting.
 
-If no Groq key is configured, NexusAI remains functional:
+All LLM-enabled stages use the same Gemini request path. Structured responses
+are checked against their Pydantic schema locally. Verification additionally
+enforces each finding's associated source URLs, exact excerpt provenance, and
+conservative semantic and contradiction checks. A Gemini failure leaves claims
+`NOT ADJUDICATED`; it cannot trigger another provider. Reports are assembled
+locally, and search continues through the configured search provider.
 
-- Search is still real
-- Sources are summarized from retrieved snippets
-- Verification links findings to source URLs
-- Reports clearly state that LLM synthesis is unavailable
+When `GEMINI_API_KEY` is not configured, deterministic local behavior remains
+available, but provider-backed synthesis and verification are unavailable.
+Gemini usage remains subject to Google's rate limits, quotas, pricing, and
+account restrictions.
 
 ## Search Provider Configuration
 
 Supported providers:
 
-| Provider | Environment | Fallback behavior |
+| Provider | Environment | API key |
 |---|---|---|
-| DuckDuckGo | `SEARCH_PROVIDER=duckduckgo` | No API key required |
-| Tavily | `SEARCH_PROVIDER=tavily`, `TAVILY_API_KEY` | Key required |
-| Brave | `SEARCH_PROVIDER=brave`, `BRAVE_SEARCH_API_KEY` | Key required |
+| DuckDuckGo | `SEARCH_PROVIDER=duckduckgo` | Not required |
+| Tavily | `SEARCH_PROVIDER=tavily`, `TAVILY_API_KEY` | Required |
+| Brave | `SEARCH_PROVIDER=brave`, `BRAVE_SEARCH_API_KEY` | Required |
 
 The default provider is DuckDuckGo HTML search. Set `SEARCH_MAX_RESULTS` and `SEARCH_TIMEOUT_SECONDS` as needed.
 
@@ -138,9 +162,15 @@ Open `http://127.0.0.1:8501`.
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m pip check
 ```
 
-Unit tests use mocks for external services and do not require a Groq key. The test suite covers configuration, agent schemas and fallback logic, search normalization, source deduplication, LangGraph routing, FastAPI, and metrics.
+The autouse test fixture clears the Gemini API key for each test. Provider unit
+tests use mocked HTTP transports, so the full suite stays offline even when
+credentials are present in `.env`. A live smoke test should call
+`src.llm.invoke_structured` directly with the desired stage and
+`GEMINI_MAX_RETRIES=0`. Do not use a research workflow as a provider probe. The tests cover configuration, agent schemas, Gemini-only provider enforcement, Gemini retry handling,
+search normalization, source deduplication, LangGraph routing, FastAPI, and metrics.
 
 ## Evaluation Benchmark
 
@@ -282,9 +312,10 @@ recorded finish timestamp is derived from that elapsed duration. Batch start
 and finish timestamps similarly bracket the batch capture interval.
 
 Provider telemetry records actual outbound HTTP attempts for the selected
-search provider and Groq structured invocations, including attempt order,
-durations, HTTP status codes when available, retry scheduling, safe failure
-categories, and deterministic or error-triggered fallbacks. It distinguishes a
+search provider and Gemini structured invocations, including provider and
+configured model identifiers, attempt order, durations, HTTP status codes
+when available, safe retry and fallback reason categories, and token usage when
+the response reports it. It distinguishes a
 successful HTTP request from a failed structured operation, and marks
 telemetry incomplete if an observed attempt exceeds its configured limit or
 collection validation fails. Missing credentials are represented as skipped
@@ -309,18 +340,20 @@ Provider collection status has distinct meanings:
 A completed schema version 3 capture cannot label empty complete telemetry as
 valid: it must contain provider operations and HTTP attempts. Before the
 controlled pilot, `evaluation.provider_readiness` additionally checks that
-runtime configuration is known, each traced Groq stage has the expected
+runtime configuration is known, each traced Gemini stage has the expected
 recorded operation, and each executed query has an operation and HTTP attempt
 from the configured search provider. Any missing, skipped, inconsistent,
 ambiguous, incomplete, unavailable, or not-started telemetry blocks readiness.
 Aligned scoring rechecks this gate for schema version 3; legacy schema version
 2 captures remain readable and are not represented as having telemetry.
 
-The synchronous Groq HTTPX transport records one event for each outbound
-request, including each Groq SDK retry and each application-level retry. Event
-ordering shows actual request order, but telemetry does not identify which
-retry layer produced a given request. The controlled pilot must not run unless
-every captured case passes the readiness check. Safe application logs contain
+The Gemini HTTPX transport records one event for each outbound LLM request.
+The application owns bounded retries for connection failures, timeouts, HTTP
+408/409/429, and
+retryable 5xx responses.
+HTTP 400 and structured parsing or validation errors are not retried. The
+controlled pilot must not run unless every captured case passes the readiness
+check. Safe application logs contain
 failure categories and operation IDs, not raw exception messages; HTTPX and
 httpcore request logging is limited to WARNING so URLs and search queries are
 not emitted at INFO. These offline checks cannot verify live provider
@@ -569,22 +602,50 @@ annotation step; the evaluator does not infer claim-to-link associations.
 
 ## Screenshots
 
-No screenshots are currently included. For a portfolio release, add genuine captures of the dashboard results view, API documentation, and evaluation workflow after running the app locally. Do not present illustrative examples as measured results.
+All screenshots show the real NexusAI application and genuine local output. The dashboard screenshots display a saved research result from a completed live run (two research iterations); no live provider call was made during screenshot capture.
+
+### Dashboard overview
+
+![NexusAI dashboard with research input and Gemini-only configuration](screenshots/dashboard-overview.png)
+
+### Research results
+
+![NexusAI research report with executive summary and key findings](screenshots/research-results.png)
+
+*The report shows a run that completed with unresolved claims: one verified finding and three claims with insufficient evidence.*
+
+### Claim verification
+
+![NexusAI claim verification showing verified and insufficient-evidence claims with evidence excerpts and source links](screenshots/claim-verification.png)
+
+### API documentation
+
+![FastAPI Swagger documentation for the NexusAI research endpoints](screenshots/api-documentation.png)
+
+### Evaluation and offline validation
+
+![Offline validation output showing 425 passed tests, Ruff checks, and pip check](screenshots/evaluation-results.png)
+
+*Offline validation run from the local environment. These are test and lint results, not benchmark performance metrics.*
 
 ## Limitations
 
-- DuckDuckGo HTML search is a fallback and can rate-limit or change markup.
+- DuckDuckGo HTML search is the default and can rate-limit or change markup.
 - Search snippets do not guarantee full-page retrieval or factual accuracy.
-- Groq live synthesis requires a valid key and an account-supported model.
+- Source page fetching can fail or be blocked by some sites (for example HTTP 403) or exceed the size limit; those sources fall back to search snippets.
+- Gemini live synthesis requires a valid key and an account-supported model.
 - SQLite persistence is suitable for local use, not distributed production deployment.
-- No independent browser verification or full-text source retrieval is included.
-- The four-case live pilot had three completed workflows and one failed workflow. One completed case was excluded from verification scoring because unmatched claims lack separate status adjudications.
+- Historical provider pilot results reflect the earlier Groq configuration and do not describe current Gemini-only operation.
+- All three completed cases had zero relevant benchmark sources in the top five retrieved results. Relevant sources ranked 12 and 7 in two cases; none of the benchmark-relevant URLs was retrieved in the third.
+- Verification status accuracy was 0.5 across only two eligible claims. One completed case was excluded from claim-status scoring because four generated claims remained unmatched and lacked separate expected-status adjudications.
+- Aggregate verified-class precision, recall, F1 and false-discovery rate were undefined. Citation-to-claim metrics were not implemented.
 - Claim mappings were AI-assisted and reviewer-confirmed, not independent blind adjudication.
-- Pilot observations are small and descriptive and do not establish statistical significance or broad performance.
+- Pilot observations are small and descriptive and do not establish statistical significance or broad performance. The pilot did not isolate a confirmed software defect or establish the root cause of retrieval failures.
 - Raw pilot captures contain sensitive research questions, URLs, claims and report text and remain private under ignored `artifacts/`.
+
 ## Future Improvements
 
-- Full-text retrieval and per-source extraction
+- Passage-level extraction and ranking from fetched source pages
 - Streaming LangGraph events into the dashboard
 - PostgreSQL, Redis, and production authentication
 - Provider model discovery and startup validation

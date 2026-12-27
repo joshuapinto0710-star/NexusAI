@@ -1,5 +1,16 @@
 # NexusAI Project Completion and Release Assessment
 
+> **Publication status update - 2026-12-27:** This document is a historical
+> assessment from 2026-12-22. Since then, the LLM architecture changed to
+> Gemini-only (no Groq and no dual-provider fallback), and the working tree
+> includes further reliability changes and tests. See `README.md` for the
+> current architecture, setup, and limitations. Offline validation on
+> 2026-12-27: 425 tests passed, Ruff lint and format checks passed,
+> `pip check` reported no broken requirements, and `git diff --check` was
+> clean. Statements below about Groq, the old test count (244), and repository
+> history describe the earlier state only. No live provider calls were made
+> during this update.
+
 Assessment date: 2026-12-22. Offline assessment only; no external provider requests or real-world workflow runs were made.
 
 ## Status
