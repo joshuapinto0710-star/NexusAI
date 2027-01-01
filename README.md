@@ -159,6 +159,8 @@ Open `http://127.0.0.1:8501`.
 
 ## Testing
 
+GitHub Actions runs Ruff lint, Ruff format check, `pip check`, and pytest on pushes and pull requests to `master`. Provider calls are mocked, so CI needs no API keys.
+
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check .
@@ -651,5 +653,5 @@ All screenshots show the real NexusAI application and genuine local output. The 
 - PostgreSQL, Redis, and production authentication
 - Provider model discovery and startup validation
 - Human review and source-quality scoring
-- Containerized deployment and CI/CD
+- Containerized deployment
 
